@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using TripPlanner.Authorization;
 using TripPlanner.Data;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,6 +16,13 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.Requ
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
 builder.Services.AddControllersWithViews();
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(AppPolicies.IsTripOrganizer, policy =>
+        policy.Requirements.Add(new TripOrganizerRequirement()));
+});
+builder.Services.AddSingleton<IAuthorizationHandler, TripOrganizerAuthorizationHandler>();
 
 var app = builder.Build();
 
