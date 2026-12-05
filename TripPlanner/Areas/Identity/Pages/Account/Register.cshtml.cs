@@ -2,11 +2,13 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using TripPlanner.Data;
 
 namespace TripPlanner.Areas.Identity.Pages.Account
 {
     public class RegisterModel(
         UserManager<IdentityUser> userManager,
+        RoleManager<IdentityRole> roleManager,
         SignInManager<IdentityUser> signInManager,
         ILogger<RegisterModel> logger) : PageModel
     {
@@ -59,7 +61,13 @@ namespace TripPlanner.Areas.Identity.Pages.Account
             var result = await userManager.CreateAsync(user, Input.Password);
             if (result.Succeeded)
             {
-                logger.LogInformation("Utilizator nou creat cu parolă.");
+                if (!await roleManager.RoleExistsAsync(AppRoles.Member))
+                {
+                    await roleManager.CreateAsync(new IdentityRole(AppRoles.Member));
+                }
+
+                await userManager.AddToRoleAsync(user, AppRoles.Member);
+                logger.LogInformation("Utilizator nou creat și asociat cu rolul Member.");
 
                 await signInManager.SignInAsync(user, isPersistent: false);
                 return LocalRedirect(returnUrl);
