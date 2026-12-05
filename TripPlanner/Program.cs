@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TripPlanner.Authorization;
 using TripPlanner.Data;
+using TripPlanner.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,10 @@ builder.Services.AddAuthorization(options =>
         policy.Requirements.Add(new TripOrganizerRequirement()));
 });
 builder.Services.AddSingleton<IAuthorizationHandler, TripOrganizerAuthorizationHandler>();
+
+builder.Services.Configure<FileStorageOptions>(
+    builder.Configuration.GetSection(FileStorageOptions.SectionName));
+builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 
 var app = builder.Build();
 
