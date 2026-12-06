@@ -1,0 +1,87 @@
+@model AddParticipantViewModel
+@{
+    ViewData["Title"] = "Adaugă participanți";
+}
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-9 col-lg-7">
+        <div class="mb-3">
+            <a asp-controller="Trips" asp-action="Details" asp-route-id="@Model.TripId" class="btn btn-outline-secondary btn-sm">
+                &larr; Înapoi la călătorie
+            </a>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="card-title mb-1">@ViewData["Title"]</h2>
+                <p class="text-muted mb-4">Călătorie: <strong>@Model.TripTitle</strong></p>
+
+                <form asp-controller="Trips" asp-action="AddParticipant" asp-route-id="@Model.TripId" method="get" class="mb-4">
+                    <label for="searchTerm" class="form-label">Caută utilizator după email sau username</label>
+                    <div class="input-group">
+                        <input id="searchTerm"
+                               name="searchTerm"
+                               value="@Model.SearchTerm"
+                               class="form-control"
+                               placeholder="ex: maria@tripplanner.ro sau maria"
+                               autocomplete="off" />
+                        <button type="submit" class="btn btn-primary">Caută</button>
+                    </div>
+                </form>
+
+                @if (Model.HasSearched)
+                {
+                    if (Model.Results.Count == 0)
+                    {
+                        <div class="alert alert-info mb-0">
+                            Nu a fost găsit niciun utilizator pentru „<strong>@Model.SearchTerm</strong>”.
+                        </div>
+                    }
+                    else
+                    {
+                        <h6 class="text-muted mb-3">Rezultate (@Model.Results.Count)</h6>
+                        <ul class="list-group">
+                            @foreach (var candidate in Model.Results)
+                            {
+                                <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                    <div>
+                                        <div class="fw-semibold">@candidate.Email</div>
+                                        @if (!string.Equals(candidate.UserName, candidate.Email, StringComparison.OrdinalIgnoreCase))
+                                        {
+                                            <small class="text-muted">Username: @candidate.UserName</small>
+                                        }
+                                    </div>
+
+                                    @if (candidate.IsOrganizer)
+                                    {
+                                        <span class="badge bg-primary">Organizator</span>
+                                    }
+                                    else if (candidate.IsAlreadyParticipant)
+                                    {
+                                        <span class="badge bg-secondary">Deja participant</span>
+                                    }
+                                    else
+                                    {
+                                        <form asp-controller="Trips" asp-action="AddParticipant" asp-route-id="@Model.TripId" method="post" class="m-0">
+                                            <input type="hidden" name="userId" value="@candidate.UserId" />
+                                            <input type="hidden" name="searchTerm" value="@Model.SearchTerm" />
+                                            <button type="submit" class="btn btn-sm btn-success">
+                                                + Adaugă
+                                            </button>
+                                        </form>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
+                else
+                {
+                    <p class="text-muted small mb-0">
+                        Introdu cel puțin un caracter din adresa de email sau username-ul persoanei pe care vrei să o adaugi în călătorie.
+                    </p>
+                }
+            </div>
+        </div>
+    </div>
+</div>

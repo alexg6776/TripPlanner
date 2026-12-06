@@ -1,6 +1,7 @@
 @model IEnumerable<Trip>
 @{
-    ViewData["Title"] = "Călătoriile mele";
+    var isAdmin = User.IsInRole("Admin");
+    ViewData["Title"] = isAdmin ? "Toate călătoriile" : "Călătoriile mele";
     var currentUserId = ViewBag.CurrentUserId as string;
 }
 
@@ -8,7 +9,7 @@
     <div>
         <h2 class="mb-1">@ViewData["Title"]</h2>
         <p class="text-muted mb-0">
-            @(User.IsInRole("Admin") ? "Toate călătoriile din platformă (vizualizare Admin)." : "Călătoriile pe care le organizezi sau la care participi.")
+            @(isAdmin ? "Toate călătoriile din platformă (vizualizare Admin)." : "Călătoriile pe care le organizezi sau la care participi.")
         </p>
     </div>
     <a asp-controller="Trips" asp-action="Create" class="btn btn-primary">+ Creează călătorie</a>
@@ -38,6 +39,10 @@ else
                             @if (isOrganizer)
                             {
                                 <span class="badge bg-primary">Organizator</span>
+                            }
+                            else if (isAdmin)
+                            {
+                                <span class="badge bg-dark">Admin</span>
                             }
                             else
                             {
