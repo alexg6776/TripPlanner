@@ -1,0 +1,126 @@
+@model TripDetailsViewModel
+@{
+    var trip = Model.Trip;
+    ViewData["Title"] = trip.Title;
+}
+
+<div class="mt-4">
+    <div class="mb-3">
+        <a asp-controller="Trips" asp-action="Index" class="btn btn-outline-secondary btn-sm">
+            &larr; Înapoi la călătorii
+        </a>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                <div>
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <h2 class="mb-0">@trip.Title</h2>
+                        @if (Model.IsOrganizer)
+                        {
+                            <span class="badge bg-primary">Organizator</span>
+                        }
+                        else if (User.IsInRole("Admin"))
+                        {
+                            <span class="badge bg-dark">Admin</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Participant</span>
+                        }
+                    </div>
+                    <p class="text-muted mb-0">
+                        <strong>Destinație:</strong> @trip.Destination &middot;
+                        <strong>Perioadă:</strong> @trip.StartDate.ToString("dd.MM.yyyy") – @trip.EndDate.ToString("dd.MM.yyyy")
+                    </p>
+                </div>
+            </div>
+
+            <p class="mb-2">@trip.Description</p>
+            <p class="text-muted small mb-0">
+                ID călătorie: <code>#@trip.Id</code> &middot; Organizat de: <strong>@(trip.Organizer?.Email ?? "-")</strong>
+            </p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                    <h5 class="mb-0">Activități (@trip.Activities.Count)</h5>
+                </div>
+                <div class="card-body">
+                    @if (!trip.Activities.Any())
+                    {
+                        <p class="text-muted mb-0">Nu există încă activități planificate pentru această călătorie.</p>
+                    }
+                    else
+                    {
+                        <div class="list-group list-group-flush">
+                            @foreach (var activity in trip.Activities.OrderBy(a => a.StartDate))
+                            {
+                                var badgeClass = activity.Status switch
+                                {
+                                    ActivityStatus.Completed => "bg-success",
+                                    ActivityStatus.InProgress => "bg-warning text-dark",
+                                    _ => "bg-secondary"
+                                };
+
+                                <div class="list-group-item px-0 py-3">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                        <h6 class="mb-0">@activity.Title</h6>
+                                        <span class="badge @badgeClass">@activity.Status.GetDisplayName()</span>
+                                    </div>
+                                    <p class="mb-2 text-muted">@activity.Description</p>
+                                    <div class="d-flex flex-wrap gap-3 small text-muted">
+                                        <span>
+                                            <strong>Interval:</strong>
+                                            @activity.StartDate.ToString("dd.MM.yyyy HH:mm") – @activity.EndDate.ToString("dd.MM.yyyy HH:mm")
+                                        </span>
+                                        <span>
+                                            <strong>Responsabil:</strong>
+                                            @(activity.AssignedUser?.Email ?? "Neatribuită")
+                                        </span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white py-3">
+                    <h5 class="mb-0">Participanți (@trip.Participants.Count)</h5>
+                </div>
+                <div class="card-body">
+                    @if (!trip.Participants.Any())
+                    {
+                        <p class="text-muted mb-0">Nu există participanți înregistrați.</p>
+                    }
+                    else
+                    {
+                        <ul class="list-group list-group-flush">
+                            @foreach (var participant in trip.Participants.OrderByDescending(p => p.UserId == trip.OrganizerId).ThenBy(p => p.User?.Email))
+                            {
+                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div>@(participant.User?.Email ?? participant.UserId)</div>
+                                        <small class="text-muted">Alăturat: @participant.JoinedAt.ToLocalTime().ToString("dd.MM.yyyy")</small>
+                                    </div>
+                                    @if (participant.UserId == trip.OrganizerId)
+                                    {
+                                        <span class="badge bg-primary">Organizator</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
