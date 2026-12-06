@@ -130,15 +130,34 @@
                         <ul class="list-group list-group-flush">
                             @foreach (var participant in trip.Participants.OrderByDescending(p => p.UserId == trip.OrganizerId).ThenBy(p => p.User?.Email))
                             {
-                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <div>@(participant.User?.Email ?? participant.UserId)</div>
+                                var isTripOrganizerRow = participant.UserId == trip.OrganizerId;
+                                var participantName = participant.User?.Email ?? participant.UserId;
+
+                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+                                    <div class="text-truncate">
+                                        <div class="text-truncate">@participantName</div>
                                         <small class="text-muted">Alăturat: @participant.JoinedAt.ToLocalTime().ToString("dd.MM.yyyy")</small>
                                     </div>
-                                    @if (participant.UserId == trip.OrganizerId)
-                                    {
-                                        <span class="badge bg-primary">Organizator</span>
-                                    }
+                                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                        @if (isTripOrganizerRow)
+                                        {
+                                            <span class="badge bg-primary">Organizator</span>
+                                        }
+                                        else if (Model.CanManageTrip)
+                                        {
+                                            <form asp-controller="Trips"
+                                                  asp-action="RemoveParticipant"
+                                                  asp-route-id="@trip.Id"
+                                                  method="post"
+                                                  class="m-0"
+                                                  onsubmit="return confirm('Sigur vrei să elimini acest participant din această călătorie?');">
+                                                <input type="hidden" name="userId" value="@participant.UserId" />
+                                                <button type="submit" class="btn btn-outline-danger btn-sm">
+                                                    Elimină
+                                                </button>
+                                            </form>
+                                        }
+                                    </div>
                                 </li>
                             }
                         </ul>

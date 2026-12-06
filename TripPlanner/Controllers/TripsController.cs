@@ -338,6 +338,56 @@ namespace TripPlanner.Controllers
             return RedirectToAction(nameof(Details), new { id = trip.Id });
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RemoveParticipant(int id, string userId)
+        {
+            var (trip, errorResult) = await GetAuthorizedTripAsync(
+                id,
+                q => q
+                    .Include(t => t.Participants)
+                        .ThenInclude(p => p.User)
+                    .Include(t => t.Activities));
+
+            if (errorResult is not null)
+            {
+                return errorResult;
+            }
+
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                TempData["ErrorMessage"] = "Participant invalid.";
+                return RedirectToAction(nameof(Details), new { id = trip!.Id });
+            }
+
+            if (string.Equals(userId, trip!.OrganizerId, StringComparison.Ordinal))
+            {
+                TempData["ErrorMessage"] = "Organizatorul călătoriei nu poate fi eliminat din lista de participanți.";
+                return RedirectToAction(nameof(Details), new { id = trip.Id });
+            }
+
+            var participant = trip.Participants.FirstOrDefault(
+                p => string.Equals(p.UserId, userId, StringComparison.Ordinal));
+
+            if (participant is null)
+            {
+                TempData["ErrorMessage"] = "Utilizatorul nu face parte din această călătorie.";
+                return RedirectToAction(nameof(Details), new { id = trip.Id });
+            }
+
+            foreach (var activity in trip.Activities.Where(a => string.Equals(a.AssignedUserId, userId, StringComparison.Ordinal)))
+            {
+                activity.AssignedUserId = null;
+            }
+
+            var displayName = participant.User?.Email ?? participant.User?.UserName ?? "selectat";
+            context.TripParticipants.Remove(participant);
+            await context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = $"Participantul {displayName} a fost eliminat din călătorie.";
+            return RedirectToAction(nameof(Details), new { id = trip.Id });
+        }
+
         private async Task<(Trip? Trip, IActionResult? ErrorResult)> GetAuthorizedTripAsync(
             int id,
             Func<IQueryable<Trip>, IQueryable<Trip>>? include = null)
