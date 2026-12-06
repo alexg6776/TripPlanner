@@ -234,6 +234,110 @@ namespace TripPlanner.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        [HttpGet]
+        public async Task<IActionResult> AddParticipant(int id, string? searchTerm = null)
+        {
+            var (trip, errorResult) = await GetAuthorizedTripAsync(
+                id,
+                q => q.Include(t => t.Participants));
+
+            if (errorResult is not null)
+            {
+                return errorResult;
+            }
+
+            var trimmedTerm = searchTerm?.Trim();
+            var viewModel = new AddParticipantViewModel
+            {
+                TripId = trip!.Id,
+                TripTitle = trip.Title,
+                SearchTerm = trimmedTerm,
+                HasSearched = !string.IsNullOrWhiteSpace(trimmedTerm)
+            };
+
+            if (viewModel.HasSearched)
+            {
+                var normalized = trimmedTerm!.ToLower();
+                var existingUserIds = trip.Participants
+                    .Select(p => p.UserId)
+                    .ToHashSet(StringComparer.Ordinal);
+
+                var matchedUsers = await context.Users
+                    .Where(u =>
+                        (u.Email != null && u.Email.ToLower().Contains(normalized)) ||
+                        (u.UserName != null && u.UserName.ToLower().Contains(normalized)))
+                    .OrderBy(u => u.Email ?? u.UserName)
+                    .Take(20)
+                    .Select(u => new
+                    {
+                        u.Id,
+                        Email = u.Email ?? string.Empty,
+                        UserName = u.UserName ?? string.Empty
+                    })
+                    .ToListAsync();
+
+                viewModel.Results = matchedUsers
+                    .Select(u => new ParticipantCandidateViewModel
+                    {
+                        UserId = u.Id,
+                        Email = u.Email,
+                        UserName = u.UserName,
+                        IsOrganizer = string.Equals(u.Id, trip.OrganizerId, StringComparison.Ordinal),
+                        IsAlreadyParticipant = existingUserIds.Contains(u.Id)
+                    })
+                    .ToList();
+            }
+
+            return View(viewModel);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddParticipant(int id, string userId, string? searchTerm = null)
+        {
+            var (trip, errorResult) = await GetAuthorizedTripAsync(
+                id,
+                q => q.Include(t => t.Participants));
+
+            if (errorResult is not null)
+            {
+                return errorResult;
+            }
+
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                TempData["ErrorMessage"] = "Utilizatorul selectat este invalid.";
+                return RedirectToAction(nameof(AddParticipant), new { id, searchTerm });
+            }
+
+            var targetUser = await userManager.FindByIdAsync(userId);
+            if (targetUser is null)
+            {
+                TempData["ErrorMessage"] = "Utilizatorul nu a fost găsit.";
+                return RedirectToAction(nameof(AddParticipant), new { id, searchTerm });
+            }
+
+            var alreadyExists = string.Equals(trip!.OrganizerId, targetUser.Id, StringComparison.Ordinal)
+                || trip.Participants.Any(p => string.Equals(p.UserId, targetUser.Id, StringComparison.Ordinal));
+
+            if (alreadyExists)
+            {
+                TempData["ErrorMessage"] = $"Utilizatorul {targetUser.Email ?? targetUser.UserName} face deja parte din această călătorie.";
+                return RedirectToAction(nameof(AddParticipant), new { id, searchTerm });
+            }
+
+            context.TripParticipants.Add(new TripParticipant
+            {
+                TripId = trip.Id,
+                UserId = targetUser.Id,
+                JoinedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = $"Utilizatorul {targetUser.Email ?? targetUser.UserName} a fost adăugat în călătorie.";
+            return RedirectToAction(nameof(Details), new { id = trip.Id });
+        }
+
         private async Task<(Trip? Trip, IActionResult? ErrorResult)> GetAuthorizedTripAsync(
             int id,
             Func<IQueryable<Trip>, IQueryable<Trip>>? include = null)
