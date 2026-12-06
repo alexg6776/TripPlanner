@@ -266,6 +266,63 @@ namespace TripPlanner.Data.Migrations
                     b.ToTable("Activities");
                 });
 
+            modelBuilder.Entity("TripPlanner.Models.AiTripSummary", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("GeneratedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TripId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TripId");
+
+                    b.ToTable("AiTripSummaries");
+                });
+
+            modelBuilder.Entity("TripPlanner.Models.Comment", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ActivityId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActivityId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Comments");
+                });
+
             modelBuilder.Entity("TripPlanner.Models.MediaItem", b =>
                 {
                     b.Property<int>("Id")
@@ -419,6 +476,36 @@ namespace TripPlanner.Data.Migrations
                     b.Navigation("Trip");
                 });
 
+            modelBuilder.Entity("TripPlanner.Models.AiTripSummary", b =>
+                {
+                    b.HasOne("TripPlanner.Models.Trip", "Trip")
+                        .WithMany("AiSummaries")
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Trip");
+                });
+
+            modelBuilder.Entity("TripPlanner.Models.Comment", b =>
+                {
+                    b.HasOne("TripPlanner.Models.Activity", "Activity")
+                        .WithMany("Comments")
+                        .HasForeignKey("ActivityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Activity");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("TripPlanner.Models.MediaItem", b =>
                 {
                     b.HasOne("TripPlanner.Models.Activity", "Activity")
@@ -462,12 +549,16 @@ namespace TripPlanner.Data.Migrations
 
             modelBuilder.Entity("TripPlanner.Models.Activity", b =>
                 {
+                    b.Navigation("Comments");
+
                     b.Navigation("MediaItems");
                 });
 
             modelBuilder.Entity("TripPlanner.Models.Trip", b =>
                 {
                     b.Navigation("Activities");
+
+                    b.Navigation("AiSummaries");
 
                     b.Navigation("Participants");
                 });
