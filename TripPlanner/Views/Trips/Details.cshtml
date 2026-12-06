@@ -35,6 +35,18 @@
                         <strong>Perioadă:</strong> @trip.StartDate.ToString("dd.MM.yyyy") – @trip.EndDate.ToString("dd.MM.yyyy")
                     </p>
                 </div>
+
+                @if (Model.CanManageTrip)
+                {
+                    <div class="d-flex gap-2">
+                        <a asp-controller="Trips" asp-action="Edit" asp-route-id="@trip.Id" class="btn btn-outline-primary btn-sm">
+                            Editează
+                        </a>
+                        <a asp-controller="Trips" asp-action="Delete" asp-route-id="@trip.Id" class="btn btn-outline-danger btn-sm">
+                            Șterge
+                        </a>
+                    </div>
+                }
             </div>
 
             <p class="mb-2">@trip.Description</p>
