@@ -49,6 +49,12 @@
             <div class="card shadow-sm h-100">
                 <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
                     <h5 class="mb-0">Activități (@trip.Activities.Count)</h5>
+                    @if (Model.CanManageTrip)
+                    {
+                        <a asp-controller="Activities" asp-action="Create" asp-route-tripId="@trip.Id" class="btn btn-sm btn-primary">
+                            + Adaugă activitate
+                        </a>
+                    }
                 </div>
                 <div class="card-body">
                     @if (!trip.Activities.Any())
