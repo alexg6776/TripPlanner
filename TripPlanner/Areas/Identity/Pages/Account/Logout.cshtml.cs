@@ -13,7 +13,7 @@ namespace TripPlanner.Areas.Identity.Pages.Account
             await signInManager.SignOutAsync();
             logger.LogInformation("Utilizator deconectat.");
 
-            if (returnUrl is not null)
+            if (returnUrl is not null && Url.IsLocalUrl(returnUrl))
             {
                 return LocalRedirect(returnUrl);
             }
