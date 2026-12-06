@@ -1,5 +1,13 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+@using TripPlanner.Data
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+    var isAuthenticated = User.Identity?.IsAuthenticated ?? false;
+    var isAdmin = isAuthenticated && User.IsInRole(AppRoles.Admin);
+    var isFullWidth = ViewData["FullWidth"] as bool? == true;
+}
+<!DOCTYPE html>
+<html lang="ro">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,30 +17,89 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/TripPlanner.styles.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">TripPlanner</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+<body class="d-flex flex-column min-vh-100">
+    <header class="sticky-top">
+        <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom shadow-sm py-2">
+            <div class="container">
+                <a class="navbar-brand fw-bold d-flex align-items-center gap-2 text-primary" asp-area="" asp-controller="Home" asp-action="Index">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+                        <path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10m0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6"/>
+                    </svg>
+                    <span>TripPlanner</span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                        aria-controls="mainNavbar" aria-expanded="false" aria-label="Comută navigarea">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
-                        @if (User.Identity?.IsAuthenticated ?? false)
+                <div class="collapse navbar-collapse" id="mainNavbar">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                        @if (!isAuthenticated)
                         {
+                            @* Navbar Vizitator *@
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Trips" asp-action="Index">Călătoriile mele</a>
+                                <a class="nav-link @(currentController == "Home" && currentAction == "Index" ? "active fw-semibold text-primary" : "")"
+                                   asp-area="" asp-controller="Home" asp-action="Index">Acasă</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link text-dark" asp-area="" asp-controller="Trips" asp-action="Create">Creează călătorie</a>
+                                <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index" asp-fragment="avantaje">Avantaje</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index" asp-fragment="exemple">Exemple</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index" asp-fragment="testimoniale">Testimoniale</a>
+                            </li>
+                        }
+                        else if (isAdmin)
+                        {
+                            @* Navbar Administrator *@
+                            <li class="nav-item">
+                                <a class="nav-link @(currentController == "Dashboard" ? "active fw-semibold text-primary" : "")"
+                                   asp-area="" asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(currentController == "Trips" && currentAction == "Index" ? "active fw-semibold text-primary" : "")"
+                                   asp-area="" asp-controller="Trips" asp-action="Index">Toate călătoriile</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(currentController == "Trips" && currentAction == "Create" ? "active fw-semibold text-primary" : "")"
+                                   asp-area="" asp-controller="Trips" asp-action="Create">Creează călătorie</a>
+                            </li>
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle text-danger fw-semibold" href="#" id="adminMenuDropdown"
+                                   role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    Administrare
+                                </a>
+                                <ul class="dropdown-menu" aria-labelledby="adminMenuDropdown">
+                                    <li>
+                                        <a class="dropdown-item" asp-area="" asp-controller="Trips" asp-action="Index">
+                                            Gestionare călătorii
+                                        </a>
+                                    </li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <span class="dropdown-item-text text-muted small">Gestionare utilizatori (în curând)</span>
+                                    </li>
+                                    <li>
+                                        <span class="dropdown-item-text text-muted small">Moderare comentarii (în curând)</span>
+                                    </li>
+                                </ul>
+                            </li>
+                        }
+                        else
+                        {
+                            @* Navbar Membru *@
+                            <li class="nav-item">
+                                <a class="nav-link @(currentController == "Dashboard" ? "active fw-semibold text-primary" : "")"
+                                   asp-area="" asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(currentController == "Trips" && currentAction == "Index" ? "active fw-semibold text-primary" : "")"
+                                   asp-area="" asp-controller="Trips" asp-action="Index">Călătoriile mele</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(currentController == "Trips" && currentAction == "Create" ? "active fw-semibold text-primary" : "")"
+                                   asp-area="" asp-controller="Trips" asp-action="Create">Creează călătorie</a>
                             </li>
                         }
                     </ul>
@@ -41,31 +108,51 @@
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @if (TempData["SuccessMessage"] is string successMessage)
-            {
+
+    <main role="main" class="flex-grow-1 @(isFullWidth ? "" : "py-4")">
+        @if (TempData["SuccessMessage"] is string successMessage)
+        {
+            <div class="container @(isFullWidth ? "mt-3" : "")">
                 <div class="alert alert-success alert-dismissible fade show" role="alert">
                     @successMessage
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Închide"></button>
                 </div>
-            }
-            @if (TempData["ErrorMessage"] is string errorMessage)
-            {
+            </div>
+        }
+        @if (TempData["ErrorMessage"] is string errorMessage)
+        {
+            <div class="container @(isFullWidth ? "mt-3" : "")">
                 <div class="alert alert-danger alert-dismissible fade show" role="alert">
                     @errorMessage
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Închide"></button>
                 </div>
-            }
-            @RenderBody()
-        </main>
-    </div>
+            </div>
+        }
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - TripPlanner - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+        @if (isFullWidth)
+        {
+            @RenderBody()
+        }
+        else
+        {
+            <div class="container">
+                @RenderBody()
+            </div>
+        }
+    </main>
+
+    <footer class="border-top bg-light text-muted py-4 mt-auto">
+        <div class="container d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
+            <div class="small">
+                &copy; 2026 <strong>TripPlanner</strong> &mdash; Planificare colaborativă pentru călătorii în grup.
+            </div>
+            <div class="d-flex gap-3 small">
+                <a class="text-muted text-decoration-none" asp-area="" asp-controller="Home" asp-action="Index">Acasă</a>
+                <a class="text-muted text-decoration-none" asp-area="" asp-controller="Home" asp-action="Privacy">Confidențialitate</a>
+            </div>
         </div>
     </footer>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>

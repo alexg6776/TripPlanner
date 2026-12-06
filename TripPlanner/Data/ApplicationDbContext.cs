@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TripPlanner.Models;
 
@@ -10,6 +10,8 @@ namespace TripPlanner.Data
         public DbSet<TripParticipant> TripParticipants { get; set; }
         public DbSet<Activity> Activities { get; set; }
         public DbSet<MediaItem> MediaItems { get; set; }
+        public DbSet<Comment> Comments { get; set; }
+        public DbSet<AiTripSummary> AiTripSummaries { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -52,6 +54,24 @@ namespace TripPlanner.Data
                 .HasOne(m => m.Activity)
                 .WithMany(a => a.MediaItems)
                 .HasForeignKey(m => m.ActivityId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Comment>()
+                .HasOne(c => c.Activity)
+                .WithMany(a => a.Comments)
+                .HasForeignKey(c => c.ActivityId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Comment>()
+                .HasOne(c => c.User)
+                .WithMany()
+                .HasForeignKey(c => c.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<AiTripSummary>()
+                .HasOne(s => s.Trip)
+                .WithMany(t => t.AiSummaries)
+                .HasForeignKey(s => s.TripId)
                 .OnDelete(DeleteBehavior.Cascade);
         }
     }

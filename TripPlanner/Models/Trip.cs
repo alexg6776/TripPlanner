@@ -37,6 +37,8 @@ namespace TripPlanner.Models
 
         public virtual ICollection<Activity> Activities { get; set; } = new List<Activity>();
 
+        public virtual ICollection<AiTripSummary> AiSummaries { get; set; } = new List<AiTripSummary>();
+
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             if (EndDate.Date < StartDate.Date)

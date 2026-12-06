@@ -38,6 +38,8 @@ namespace TripPlanner.Models
 
         public virtual ICollection<MediaItem> MediaItems { get; set; } = new List<MediaItem>();
 
+        public virtual ICollection<Comment> Comments { get; set; } = new List<Comment>();
+
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             if (EndDate <= StartDate)

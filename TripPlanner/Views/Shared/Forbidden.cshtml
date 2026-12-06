@@ -1,0 +1,29 @@
+@{
+    ViewData["Title"] = "403 - Acces interzis";
+}
+
+<div class="error-page text-center py-5 my-4">
+    <div class="error-code display-1 fw-bold text-danger mb-2">403</div>
+    <h1 class="h2 fw-semibold mb-3">Acces interzis</h1>
+    <p class="text-muted mx-auto mb-4" style="max-width: 520px;">
+        Nu ai permisiunile necesare pentru a accesa această pagină sau resursă.
+        Dacă crezi că este o greșeală, contactează organizatorul călătoriei sau un administrator.
+    </p>
+    <div class="d-flex justify-content-center gap-2 flex-wrap">
+        <a asp-controller="Home" asp-action="Index" class="btn btn-primary px-4">
+            Înapoi la pagina principală
+        </a>
+        @if (User.Identity?.IsAuthenticated ?? false)
+        {
+            <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary px-4">
+                Mergi la Dashboard
+            </a>
+        }
+        else
+        {
+            <a asp-area="Identity" asp-page="/Account/Login" class="btn btn-outline-secondary px-4">
+                Autentificare
+            </a>
+        }
+    </div>
+</div>
