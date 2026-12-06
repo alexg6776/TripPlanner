@@ -27,7 +27,14 @@ builder.Services.AddSingleton<IAuthorizationHandler, TripOrganizerAuthorizationH
 
 builder.Services.Configure<FileStorageOptions>(
     builder.Configuration.GetSection(FileStorageOptions.SectionName));
+builder.Services.Configure<AiSummaryOptions>(
+    builder.Configuration.GetSection(AiSummaryOptions.SectionName));
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.AccessDeniedPath = "/Home/AccessDenied";
+});
 
 var app = builder.Build();
 
@@ -47,6 +54,8 @@ else
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
+
+app.UseStatusCodePagesWithReExecute("/Home/StatusCode", "?code={0}");
 
 app.UseHttpsRedirection();
 app.UseRouting();
