@@ -62,6 +62,10 @@
                                    asp-area="" asp-controller="Trips" asp-action="Index">Toate călătoriile</a>
                             </li>
                             <li class="nav-item">
+                                <a class="nav-link @(currentController == "Activities" && currentAction == "MyActivities" ? "active fw-semibold text-primary" : "")"
+                                   asp-area="" asp-controller="Activities" asp-action="MyActivities">Activitățile mele</a>
+                            </li>
+                            <li class="nav-item">
                                 <a class="nav-link @(currentController == "Trips" && currentAction == "Create" ? "active fw-semibold text-primary" : "")"
                                    asp-area="" asp-controller="Trips" asp-action="Create">Creează călătorie</a>
                             </li>
@@ -96,6 +100,10 @@
                             <li class="nav-item">
                                 <a class="nav-link @(currentController == "Trips" && currentAction == "Index" ? "active fw-semibold text-primary" : "")"
                                    asp-area="" asp-controller="Trips" asp-action="Index">Călătoriile mele</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link @(currentController == "Activities" && currentAction == "MyActivities" ? "active fw-semibold text-primary" : "")"
+                                   asp-area="" asp-controller="Activities" asp-action="MyActivities">Activitățile mele</a>
                             </li>
                             <li class="nav-item">
                                 <a class="nav-link @(currentController == "Trips" && currentAction == "Create" ? "active fw-semibold text-primary" : "")"

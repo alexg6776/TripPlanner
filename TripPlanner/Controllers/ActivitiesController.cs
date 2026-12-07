@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -12,8 +13,54 @@ namespace TripPlanner.Controllers
     [Authorize]
     public class ActivitiesController(
         ApplicationDbContext context,
+        UserManager<IdentityUser> userManager,
         IAuthorizationService authorizationService) : Controller
     {
+        [HttpGet]
+        public async Task<IActionResult> MyActivities(ActivityStatus? status = null)
+        {
+            var userId = userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Challenge();
+            }
+
+            var assignedActivities = await context.Activities
+                .Include(a => a.Trip)
+                    .ThenInclude(t => t!.Organizer)
+                .Where(a => a.AssignedUserId == userId)
+                .OrderBy(a => a.Trip!.StartDate)
+                .ThenBy(a => a.EndDate)
+                .ThenBy(a => a.StartDate)
+                .ToListAsync();
+
+            var filteredActivities = status.HasValue
+                ? assignedActivities.Where(a => a.Status == status.Value).ToList()
+                : assignedActivities;
+
+            var tripGroups = filteredActivities
+                .Where(a => a.Trip is not null)
+                .GroupBy(a => a.Trip!)
+                .OrderBy(g => g.Key.StartDate)
+                .Select(g => new TripActivitiesGroupViewModel
+                {
+                    Trip = g.Key,
+                    Activities = g.OrderBy(a => a.EndDate).ThenBy(a => a.StartDate).ToList()
+                })
+                .ToList();
+
+            var viewModel = new MyActivitiesViewModel
+            {
+                SelectedStatus = status,
+                TotalCount = assignedActivities.Count,
+                TodoCount = assignedActivities.Count(a => a.Status == ActivityStatus.Todo),
+                InProgressCount = assignedActivities.Count(a => a.Status == ActivityStatus.InProgress),
+                CompletedCount = assignedActivities.Count(a => a.Status == ActivityStatus.Completed),
+                TripGroups = tripGroups
+            };
+
+            return View(viewModel);
+        }
         [HttpGet]
         public async Task<IActionResult> Create(int tripId)
         {
