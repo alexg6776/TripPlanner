@@ -106,6 +106,25 @@
                                         </span>
                                     </div>
 
+                                    @if (Model.CanManageTrip)
+                                    {
+                                        <form asp-controller="Activities" asp-action="Assign" method="post" class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                                            <input type="hidden" name="activityId" value="@activity.Id" />
+                                            <label for="assign-@activity.Id" class="small fw-semibold text-secondary mb-0">Atribuie participant:</label>
+                                            <select id="assign-@activity.Id" name="assignedUserId" class="form-select form-select-sm" style="max-width: 280px;">
+                                                <option value="" selected="@(string.IsNullOrEmpty(activity.AssignedUserId) ? "selected" : null)">Neatribuită</option>
+                                                @foreach (var participant in trip.Participants.OrderByDescending(p => p.UserId == trip.OrganizerId).ThenBy(p => p.User?.Email))
+                                                {
+                                                    var label = participant.UserId == trip.OrganizerId
+                                                        ? $"{participant.User?.Email ?? participant.UserId} (Organizator)"
+                                                        : (participant.User?.Email ?? participant.UserId);
+                                                    <option value="@participant.UserId" selected="@(activity.AssignedUserId == participant.UserId ? "selected" : null)">@label</option>
+                                                }
+                                            </select>
+                                            <button type="submit" class="btn btn-sm btn-outline-primary">Salvează</button>
+                                        </form>
+                                    }
+
                                     <div class="bg-light rounded-3 p-3">
                                         <div class="small fw-semibold text-secondary mb-2">
                                             Comentarii (@comments.Count)

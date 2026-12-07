@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
 using TripPlanner.Authorization;
 using TripPlanner.Data;
 using TripPlanner.Models;
@@ -15,7 +17,11 @@ namespace TripPlanner.Controllers
         [HttpGet]
         public async Task<IActionResult> Create(int tripId)
         {
-            var trip = await context.Trips.FindAsync(tripId);
+            var trip = await context.Trips
+                .Include(t => t.Participants)
+                    .ThenInclude(p => p.User)
+                .FirstOrDefaultAsync(t => t.Id == tripId);
+
             if (trip is null)
             {
                 return NotFound();
@@ -34,7 +40,8 @@ namespace TripPlanner.Controllers
                 TripTitle = trip.Title,
                 Status = ActivityStatus.Todo,
                 StartDate = defaultStart,
-                EndDate = defaultStart.AddHours(2)
+                EndDate = defaultStart.AddHours(2),
+                AvailableParticipants = BuildParticipantSelectList(trip)
             };
 
             return View(viewModel);
@@ -44,7 +51,11 @@ namespace TripPlanner.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(ActivityFormViewModel model)
         {
-            var trip = await context.Trips.FindAsync(model.TripId);
+            var trip = await context.Trips
+                .Include(t => t.Participants)
+                    .ThenInclude(p => p.User)
+                .FirstOrDefaultAsync(t => t.Id == model.TripId);
+
             if (trip is null)
             {
                 return NotFound();
@@ -56,9 +67,16 @@ namespace TripPlanner.Controllers
                 return Forbid();
             }
 
+            var assignedUserId = string.IsNullOrWhiteSpace(model.AssignedUserId) ? null : model.AssignedUserId.Trim();
+            if (assignedUserId is not null && !IsTripMember(trip, assignedUserId))
+            {
+                ModelState.AddModelError(nameof(model.AssignedUserId), "Utilizatorul selectat nu este participant al acestei călătorii.");
+            }
+
             if (!ModelState.IsValid)
             {
                 model.TripTitle = trip.Title;
+                model.AvailableParticipants = BuildParticipantSelectList(trip);
                 return View(model);
             }
 
@@ -69,7 +87,8 @@ namespace TripPlanner.Controllers
                 Description = model.Description.Trim(),
                 Status = model.Status,
                 StartDate = model.StartDate,
-                EndDate = model.EndDate
+                EndDate = model.EndDate,
+                AssignedUserId = assignedUserId
             };
 
             context.Activities.Add(activity);
@@ -77,6 +96,78 @@ namespace TripPlanner.Controllers
 
             TempData["SuccessMessage"] = $"Activitatea „{activity.Title}” a fost adăugată.";
             return RedirectToAction("Details", "Trips", new { id = trip.Id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Assign(int activityId, string? assignedUserId)
+        {
+            var activity = await context.Activities
+                .Include(a => a.Trip)
+                    .ThenInclude(t => t!.Participants)
+                        .ThenInclude(p => p.User)
+                .Include(a => a.Trip)
+                    .ThenInclude(t => t!.Organizer)
+                .FirstOrDefaultAsync(a => a.Id == activityId);
+
+            if (activity is null || activity.Trip is null)
+            {
+                return NotFound();
+            }
+
+            var authResult = await authorizationService.AuthorizeAsync(User, activity.Trip, AppPolicies.IsTripOrganizer);
+            if (!authResult.Succeeded)
+            {
+                return Forbid();
+            }
+
+            var normalizedUserId = string.IsNullOrWhiteSpace(assignedUserId) ? null : assignedUserId.Trim();
+
+            if (normalizedUserId is null)
+            {
+                activity.AssignedUserId = null;
+                await context.SaveChangesAsync();
+                TempData["SuccessMessage"] = $"Activitatea „{activity.Title}” a fost marcată ca neatribuită.";
+                return RedirectToAction("Details", "Trips", new { id = activity.TripId }, $"activity-{activity.Id}");
+            }
+
+            if (!IsTripMember(activity.Trip, normalizedUserId))
+            {
+                TempData["ErrorMessage"] = "Utilizatorul selectat nu este participant al acestei călătorii.";
+                return RedirectToAction("Details", "Trips", new { id = activity.TripId }, $"activity-{activity.Id}");
+            }
+
+            activity.AssignedUserId = normalizedUserId;
+            await context.SaveChangesAsync();
+
+            var assigneeEmail = activity.Trip.Participants
+                .FirstOrDefault(p => string.Equals(p.UserId, normalizedUserId, StringComparison.Ordinal))?.User?.Email
+                ?? activity.Trip.Organizer?.Email
+                ?? "participantul selectat";
+
+            TempData["SuccessMessage"] = $"Activitatea „{activity.Title}” a fost atribuită lui {assigneeEmail}.";
+            return RedirectToAction("Details", "Trips", new { id = activity.TripId }, $"activity-{activity.Id}");
+        }
+
+        private static bool IsTripMember(Trip trip, string userId)
+        {
+            return string.Equals(trip.OrganizerId, userId, StringComparison.Ordinal)
+                || trip.Participants.Any(p => string.Equals(p.UserId, userId, StringComparison.Ordinal));
+        }
+
+        private static List<SelectListItem> BuildParticipantSelectList(Trip trip)
+        {
+            return trip.Participants
+                .OrderByDescending(p => p.UserId == trip.OrganizerId)
+                .ThenBy(p => p.User?.Email)
+                .Select(p => new SelectListItem
+                {
+                    Value = p.UserId,
+                    Text = p.UserId == trip.OrganizerId
+                        ? $"{p.User?.Email ?? p.UserId} (Organizator)"
+                        : (p.User?.Email ?? p.UserId)
+                })
+                .ToList();
         }
     }
 }
