@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using TripPlanner.Models;
 
 namespace TripPlanner.ViewModels
@@ -33,6 +34,11 @@ namespace TripPlanner.ViewModels
         [DataType(DataType.DateTime)]
         [Display(Name = "Data de finalizare")]
         public DateTime EndDate { get; set; }
+
+        [Display(Name = "Responsabil (opțional)")]
+        public string? AssignedUserId { get; set; }
+
+        public List<SelectListItem> AvailableParticipants { get; set; } = new();
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {

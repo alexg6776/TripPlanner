@@ -35,6 +35,14 @@
                         <span asp-validation-for="Status" class="text-danger"></span>
                     </div>
 
+                    <div class="mb-3">
+                        <label asp-for="AssignedUserId" class="form-label"></label>
+                        <select asp-for="AssignedUserId" asp-items="Model.AvailableParticipants" class="form-select">
+                            <option value="">Neatribuită</option>
+                        </select>
+                        <span asp-validation-for="AssignedUserId" class="text-danger"></span>
+                    </div>
+
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <label asp-for="StartDate" class="form-label"></label>
