@@ -75,6 +75,8 @@
                     }
                     else
                     {
+                        var commentErrorActivityId = TempData["CommentErrorActivityId"] as int?;
+                        var commentErrorMessage = TempData["CommentErrorMessage"] as string;
                         <div class="list-group list-group-flush">
                             @foreach (var activity in trip.Activities.OrderBy(a => a.StartDate))
                             {
@@ -84,14 +86,16 @@
                                     ActivityStatus.InProgress => "bg-warning text-dark",
                                     _ => "bg-secondary"
                                 };
+                                var comments = activity.Comments.OrderBy(c => c.CreatedAt).ToList();
+                                var hasCommentError = commentErrorActivityId == activity.Id;
 
-                                <div class="list-group-item px-0 py-3">
+                                <div id="activity-@activity.Id" class="list-group-item px-0 py-3">
                                     <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                                         <h6 class="mb-0">@activity.Title</h6>
                                         <span class="badge @badgeClass">@activity.Status.GetDisplayName()</span>
                                     </div>
                                     <p class="mb-2 text-muted">@activity.Description</p>
-                                    <div class="d-flex flex-wrap gap-3 small text-muted">
+                                    <div class="d-flex flex-wrap gap-3 small text-muted mb-3">
                                         <span>
                                             <strong>Interval:</strong>
                                             @activity.StartDate.ToString("dd.MM.yyyy HH:mm") – @activity.EndDate.ToString("dd.MM.yyyy HH:mm")
@@ -100,6 +104,64 @@
                                             <strong>Responsabil:</strong>
                                             @(activity.AssignedUser?.Email ?? "Neatribuită")
                                         </span>
+                                    </div>
+
+                                    <div class="bg-light rounded-3 p-3">
+                                        <div class="small fw-semibold text-secondary mb-2">
+                                            Comentarii (@comments.Count)
+                                        </div>
+
+                                        @if (comments.Count == 0)
+                                        {
+                                            <p class="small text-muted mb-2">Nu există încă comentarii pentru această activitate.</p>
+                                        }
+                                        else
+                                        {
+                                            <div class="d-flex flex-column gap-2 mb-3">
+                                                @foreach (var comment in comments)
+                                                {
+                                                    <div class="bg-white border rounded-2 p-2 px-3">
+                                                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                                            <span class="small fw-semibold">@(comment.User?.Email ?? "Utilizator")</span>
+                                                            <span class="text-muted" style="font-size: 0.78rem;">@comment.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
+                                                        </div>
+                                                        <p class="small mb-0" style="white-space: pre-line;">@comment.Content</p>
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+
+                                        @if (Model.CanComment)
+                                        {
+                                            <form asp-controller="Comments" asp-action="Create" method="post" class="mt-2">
+                                                <input type="hidden" name="ActivityId" value="@activity.Id" />
+                                                <div class="mb-2">
+                                                    <label for="comment-content-@activity.Id" class="visually-hidden">Adaugă un comentariu</label>
+                                                    <textarea id="comment-content-@activity.Id"
+                                                              name="Content"
+                                                              rows="2"
+                                                              maxlength="2000"
+                                                              class="form-control form-control-sm @(hasCommentError ? "is-invalid" : "")"
+                                                              placeholder="Scrie un comentariu despre această activitate..."
+                                                              required></textarea>
+                                                    @if (hasCommentError && !string.IsNullOrEmpty(commentErrorMessage))
+                                                    {
+                                                        <div class="invalid-feedback d-block">@commentErrorMessage</div>
+                                                    }
+                                                </div>
+                                                <div class="d-flex justify-content-end">
+                                                    <button type="submit" class="btn btn-sm btn-primary">
+                                                        Adaugă comentariu
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <p class="small text-muted fst-italic mb-0">
+                                                Doar organizatorul și participanții călătoriei pot adăuga comentarii.
+                                            </p>
+                                        }
                                     </div>
                                 </div>
                             }

@@ -9,5 +9,7 @@ namespace TripPlanner.ViewModels
         public bool CanManageTrip { get; set; }
 
         public bool IsOrganizer { get; set; }
+
+        public bool CanComment { get; set; }
     }
 }

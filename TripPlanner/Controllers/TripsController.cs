@@ -61,6 +61,9 @@ namespace TripPlanner.Controllers
                     .ThenInclude(p => p.User)
                 .Include(t => t.Activities)
                     .ThenInclude(a => a.AssignedUser)
+                .Include(t => t.Activities)
+                    .ThenInclude(a => a.Comments)
+                        .ThenInclude(c => c.User)
                 .FirstOrDefaultAsync(t => t.Id == id);
 
             if (trip is null)
@@ -83,7 +86,8 @@ namespace TripPlanner.Controllers
             {
                 Trip = trip,
                 CanManageTrip = authResult.Succeeded,
-                IsOrganizer = isOrganizer
+                IsOrganizer = isOrganizer,
+                CanComment = isOrganizer || isParticipant
             };
 
             return View(viewModel);
