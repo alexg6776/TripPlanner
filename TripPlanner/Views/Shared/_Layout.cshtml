@@ -35,7 +35,6 @@
                     <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                         @if (!isAuthenticated)
                         {
-                            @* Navbar Vizitator *@
                             <li class="nav-item">
                                 <a class="nav-link @(currentController == "Home" && currentAction == "Index" ? "active fw-semibold text-primary" : "")"
                                    asp-area="" asp-controller="Home" asp-action="Index">Acasă</a>
@@ -52,7 +51,6 @@
                         }
                         else if (isAdmin)
                         {
-                            @* Navbar Administrator *@
                             <li class="nav-item">
                                 <a class="nav-link @(currentController == "Dashboard" ? "active fw-semibold text-primary" : "")"
                                    asp-area="" asp-controller="Dashboard" asp-action="Index">Dashboard</a>
@@ -92,7 +90,6 @@
                         }
                         else
                         {
-                            @* Navbar Membru *@
                             <li class="nav-item">
                                 <a class="nav-link @(currentController == "Dashboard" ? "active fw-semibold text-primary" : "")"
                                    asp-area="" asp-controller="Dashboard" asp-action="Index">Dashboard</a>

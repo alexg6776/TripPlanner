@@ -1,7 +1,6 @@
 @using Microsoft.AspNetCore.Identity
 @using TripPlanner.Data
 @inject SignInManager<IdentityUser> SignInManager
-@inject UserManager<IdentityUser> UserManager
 
 <ul class="navbar-nav align-items-lg-center gap-lg-2">
 @if (SignInManager.IsSignedIn(User))

@@ -12,7 +12,6 @@ namespace TripPlanner.Data
             var userManager = serviceProvider.GetRequiredService<UserManager<IdentityUser>>();
             var context = serviceProvider.GetRequiredService<ApplicationDbContext>();
 
-            // 1. Seed roles
             string[] roles = [AppRoles.Admin, AppRoles.Member];
             foreach (var role in roles)
             {
@@ -22,13 +21,11 @@ namespace TripPlanner.Data
                 }
             }
 
-            // 2. Seed admin and demo member accounts
-            var admin = await EnsureUserAsync(userManager, "admin@tripplanner.ro", "Admin123!", AppRoles.Admin);
+            await EnsureUserAsync(userManager, "admin@tripplanner.ro", "Admin123!", AppRoles.Admin);
             var andrei = await EnsureUserAsync(userManager, "andrei@tripplanner.ro", "Member123!", AppRoles.Member);
             var maria = await EnsureUserAsync(userManager, "maria@tripplanner.ro", "Member123!", AppRoles.Member);
             var elena = await EnsureUserAsync(userManager, "elena@tripplanner.ro", "Member123!", AppRoles.Member);
 
-            // 3. Seed realistic trips, participants, and activities (if database has no trips yet)
             if (!await context.Trips.AnyAsync())
             {
                 var today = DateTime.Today;
@@ -148,7 +145,6 @@ namespace TripPlanner.Data
                 await context.SaveChangesAsync();
             }
 
-            // 4. Seed realistic comments on activities (idempotent, works on both new and existing databases)
             if (!await context.Comments.AnyAsync())
             {
                 var existingActivities = await context.Activities.ToListAsync();
