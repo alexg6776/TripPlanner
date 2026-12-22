@@ -91,8 +91,21 @@
 
                                 <div id="activity-@activity.Id" class="list-group-item px-0 py-3">
                                     <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                                        <h6 class="mb-0">@activity.Title</h6>
-                                        <span class="badge @badgeClass">@activity.Status.GetDisplayName()</span>
+                                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                                            <h6 class="mb-0">@activity.Title</h6>
+                                            <span class="badge @badgeClass">@activity.Status.GetDisplayName()</span>
+                                        </div>
+                                        @if (Model.CanManageTrip)
+                                        {
+                                            <div class="d-flex gap-2 flex-shrink-0">
+                                                <a asp-controller="Activities" asp-action="Edit" asp-route-id="@activity.Id" class="btn btn-outline-primary btn-sm">
+                                                    Editează
+                                                </a>
+                                                <a asp-controller="Activities" asp-action="Delete" asp-route-id="@activity.Id" class="btn btn-outline-danger btn-sm">
+                                                    Șterge
+                                                </a>
+                                            </div>
+                                        }
                                     </div>
                                     <p class="mb-2 text-muted">@activity.Description</p>
                                     <div class="d-flex flex-wrap gap-3 small text-muted mb-3">

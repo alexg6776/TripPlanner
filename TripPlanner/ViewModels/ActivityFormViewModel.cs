@@ -6,6 +6,8 @@ namespace TripPlanner.ViewModels
 {
     public class ActivityFormViewModel : IValidatableObject
     {
+        public int Id { get; set; }
+
         [Required]
         public int TripId { get; set; }
 
