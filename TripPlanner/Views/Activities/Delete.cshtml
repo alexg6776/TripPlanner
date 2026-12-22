@@ -1,0 +1,51 @@
+@model Activity
+@{
+    ViewData["Title"] = "Confirmare ștergere activitate";
+}
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-8 col-lg-6">
+        <div class="card border-danger shadow-sm">
+            <div class="card-header bg-danger text-white py-3">
+                <h5 class="mb-0">@ViewData["Title"]</h5>
+            </div>
+            <div class="card-body p-4">
+                <p class="mb-3">
+                    Ești sigur că vrei să ștergi activitatea <strong>@Model.Title</strong>?
+                </p>
+
+                <div class="alert alert-warning small mb-4">
+                    Această acțiune este ireversibilă și va șterge și
+                    <strong>@Model.Comments.Count comentarii</strong> și
+                    <strong>@Model.MediaItems.Count elemente media</strong> asociate.
+                </div>
+
+                <dl class="row mb-4">
+                    <dt class="col-sm-4">Călătorie</dt>
+                    <dd class="col-sm-8">@(Model.Trip?.Title ?? "-")</dd>
+
+                    <dt class="col-sm-4">Status</dt>
+                    <dd class="col-sm-8">@Model.Status.GetDisplayName()</dd>
+
+                    <dt class="col-sm-4">Interval</dt>
+                    <dd class="col-sm-8">@Model.StartDate.ToString("dd.MM.yyyy HH:mm") – @Model.EndDate.ToString("dd.MM.yyyy HH:mm")</dd>
+
+                    <dt class="col-sm-4">Responsabil</dt>
+                    <dd class="col-sm-8">@(Model.AssignedUser?.Email ?? "Neatribuită")</dd>
+
+                    <dt class="col-sm-4">Descriere</dt>
+                    <dd class="col-sm-8">@Model.Description</dd>
+                </dl>
+
+                <form asp-controller="Activities" asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-flex justify-content-between">
+                    <a asp-controller="Trips" asp-action="Details" asp-route-id="@Model.TripId" asp-fragment="activity-@Model.Id" class="btn btn-outline-secondary">
+                        Anulează
+                    </a>
+                    <button type="submit" class="btn btn-danger">
+                        Confirmă ștergerea
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

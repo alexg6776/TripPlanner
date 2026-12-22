@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using TripPlanner.Authorization;
 using TripPlanner.Data;
 using TripPlanner.Models;
+using TripPlanner.Services;
 using TripPlanner.ViewModels;
 
 namespace TripPlanner.Controllers
@@ -14,7 +15,8 @@ namespace TripPlanner.Controllers
     public class ActivitiesController(
         ApplicationDbContext context,
         UserManager<IdentityUser> userManager,
-        IAuthorizationService authorizationService) : Controller
+        IAuthorizationService authorizationService,
+        IFileStorageService fileStorageService) : Controller
     {
         [HttpGet]
         public async Task<IActionResult> MyActivities(ActivityStatus? status = null)
@@ -145,6 +147,139 @@ namespace TripPlanner.Controllers
             return RedirectToAction("Details", "Trips", new { id = trip.Id });
         }
 
+        [HttpGet]
+        public async Task<IActionResult> Edit(int id)
+        {
+            var (activity, errorResult) = await GetAuthorizedActivityAsync(
+                id,
+                q => q.Include(a => a.Trip)
+                    .ThenInclude(t => t!.Participants)
+                        .ThenInclude(p => p.User));
+
+            if (errorResult is not null)
+            {
+                return errorResult;
+            }
+
+            var viewModel = new ActivityFormViewModel
+            {
+                Id = activity!.Id,
+                TripId = activity.TripId,
+                TripTitle = activity.Trip!.Title,
+                Title = activity.Title,
+                Description = activity.Description,
+                Status = activity.Status,
+                StartDate = activity.StartDate,
+                EndDate = activity.EndDate,
+                AssignedUserId = activity.AssignedUserId,
+                AvailableParticipants = BuildParticipantSelectList(activity.Trip)
+            };
+
+            return View(viewModel);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(int id, ActivityFormViewModel model)
+        {
+            if (id != model.Id)
+            {
+                return BadRequest();
+            }
+
+            var (activity, errorResult) = await GetAuthorizedActivityAsync(
+                id,
+                q => q.Include(a => a.Trip)
+                    .ThenInclude(t => t!.Participants)
+                        .ThenInclude(p => p.User));
+
+            if (errorResult is not null)
+            {
+                return errorResult;
+            }
+
+            var trip = activity!.Trip!;
+            model.TripId = trip.Id;
+
+            var assignedUserId = string.IsNullOrWhiteSpace(model.AssignedUserId) ? null : model.AssignedUserId.Trim();
+            if (assignedUserId is not null && !IsTripMember(trip, assignedUserId))
+            {
+                ModelState.AddModelError(nameof(model.AssignedUserId), "Utilizatorul selectat nu este participant al acestei călătorii.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                model.TripTitle = trip.Title;
+                model.AvailableParticipants = BuildParticipantSelectList(trip);
+                return View(model);
+            }
+
+            activity.Title = model.Title.Trim();
+            activity.Description = model.Description.Trim();
+            activity.Status = model.Status;
+            activity.StartDate = model.StartDate;
+            activity.EndDate = model.EndDate;
+            activity.AssignedUserId = assignedUserId;
+
+            await context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = $"Activitatea „{activity.Title}” a fost actualizată.";
+            return RedirectToAction("Details", "Trips", new { id = trip.Id }, $"activity-{activity.Id}");
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var (activity, errorResult) = await GetAuthorizedActivityAsync(
+                id,
+                q => q
+                    .Include(a => a.Trip)
+                    .Include(a => a.AssignedUser)
+                    .Include(a => a.Comments)
+                    .Include(a => a.MediaItems));
+
+            if (errorResult is not null)
+            {
+                return errorResult;
+            }
+
+            return View(activity);
+        }
+
+        [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteConfirmed(int id)
+        {
+            var (activity, errorResult) = await GetAuthorizedActivityAsync(
+                id,
+                q => q
+                    .Include(a => a.Trip)
+                    .Include(a => a.MediaItems));
+
+            if (errorResult is not null)
+            {
+                return errorResult;
+            }
+
+            var mediaPaths = activity!.MediaItems
+                .Select(m => m.UrlOrPath)
+                .ToList();
+
+            var tripId = activity.TripId;
+            var title = activity.Title;
+
+            context.Activities.Remove(activity);
+            await context.SaveChangesAsync();
+
+            foreach (var path in mediaPaths)
+            {
+                fileStorageService.DeleteFile(path);
+            }
+
+            TempData["SuccessMessage"] = $"Activitatea „{title}” a fost ștearsă.";
+            return RedirectToAction("Details", "Trips", new { id = tripId });
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Assign(int activityId, string? assignedUserId)
@@ -194,6 +329,31 @@ namespace TripPlanner.Controllers
 
             TempData["SuccessMessage"] = $"Activitatea „{activity.Title}” a fost atribuită lui {assigneeEmail}.";
             return RedirectToAction("Details", "Trips", new { id = activity.TripId }, $"activity-{activity.Id}");
+        }
+
+        private async Task<(Activity? Activity, IActionResult? ErrorResult)> GetAuthorizedActivityAsync(
+            int id,
+            Func<IQueryable<Activity>, IQueryable<Activity>>? include = null)
+        {
+            IQueryable<Activity> query = context.Activities;
+            if (include is not null)
+            {
+                query = include(query);
+            }
+
+            var activity = await query.FirstOrDefaultAsync(a => a.Id == id);
+            if (activity is null || activity.Trip is null)
+            {
+                return (null, NotFound());
+            }
+
+            var authResult = await authorizationService.AuthorizeAsync(User, activity.Trip, AppPolicies.IsTripOrganizer);
+            if (!authResult.Succeeded)
+            {
+                return (null, Forbid());
+            }
+
+            return (activity, null);
         }
 
         private static bool IsTripMember(Trip trip, string userId)
