@@ -91,21 +91,20 @@ namespace TripPlanner.Controllers
                 return NotFound();
             }
 
-            var isAdmin = User.IsInRole(AppRoles.Admin);
-            var isOrganizer = string.Equals(activity.Trip.OrganizerId, userId, StringComparison.Ordinal);
-            var isParticipant = activity.Trip.Participants.Any(p => string.Equals(p.UserId, userId, StringComparison.Ordinal));
-
-            if (!isAdmin && !isOrganizer && !isParticipant)
+            var memberAuthResult = await authorizationService.AuthorizeAsync(User, activity.Trip, AppPolicies.IsTripMember);
+            if (!memberAuthResult.Succeeded)
             {
                 return Forbid();
             }
 
-            var authResult = await authorizationService.AuthorizeAsync(User, activity.Trip, AppPolicies.IsTripOrganizer);
+            var isOrganizer = string.Equals(activity.Trip.OrganizerId, userId, StringComparison.Ordinal);
+            var isParticipant = activity.Trip.Participants.Any(p => string.Equals(p.UserId, userId, StringComparison.Ordinal));
+            var organizerAuthResult = await authorizationService.AuthorizeAsync(User, activity.Trip, AppPolicies.IsTripOrganizer);
 
             var viewModel = new ActivityDetailsViewModel
             {
                 Activity = activity,
-                CanManageActivity = authResult.Succeeded,
+                CanManageActivity = organizerAuthResult.Succeeded,
                 CanComment = isOrganizer || isParticipant,
                 MaxImageSizeBytes = fileStorageOptions.Value.MaxImageSizeBytes,
                 MaxVideoSizeBytes = fileStorageOptions.Value.MaxVideoSizeBytes
@@ -207,20 +206,10 @@ namespace TripPlanner.Controllers
         [HttpGet]
         public async Task<IActionResult> Create(int tripId)
         {
-            var trip = await context.Trips
-                .Include(t => t.Participants)
-                    .ThenInclude(p => p.User)
-                .FirstOrDefaultAsync(t => t.Id == tripId);
-
-            if (trip is null)
+            var (trip, errorResult) = await GetAuthorizedTripAsync(tripId);
+            if (errorResult is not null || trip is null)
             {
-                return NotFound();
-            }
-
-            var authResult = await authorizationService.AuthorizeAsync(User, trip, AppPolicies.IsTripOrganizer);
-            if (!authResult.Succeeded)
-            {
-                return Forbid();
+                return errorResult ?? NotFound();
             }
 
             var defaultStart = trip.StartDate.Date.AddHours(9);
@@ -241,20 +230,10 @@ namespace TripPlanner.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(ActivityFormViewModel model)
         {
-            var trip = await context.Trips
-                .Include(t => t.Participants)
-                    .ThenInclude(p => p.User)
-                .FirstOrDefaultAsync(t => t.Id == model.TripId);
-
-            if (trip is null)
+            var (trip, errorResult) = await GetAuthorizedTripAsync(model.TripId);
+            if (errorResult is not null || trip is null)
             {
-                return NotFound();
-            }
-
-            var authResult = await authorizationService.AuthorizeAsync(User, trip, AppPolicies.IsTripOrganizer);
-            if (!authResult.Succeeded)
-            {
-                return Forbid();
+                return errorResult ?? NotFound();
             }
 
             var assignedUserId = string.IsNullOrWhiteSpace(model.AssignedUserId) ? null : model.AssignedUserId.Trim();
@@ -323,11 +302,6 @@ namespace TripPlanner.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, ActivityFormViewModel model)
         {
-            if (id != model.Id)
-            {
-                return BadRequest();
-            }
-
             var (activity, errorResult) = await GetAuthorizedActivityAsync(
                 id,
                 q => q.Include(a => a.Trip)
@@ -337,6 +311,11 @@ namespace TripPlanner.Controllers
             if (errorResult is not null)
             {
                 return errorResult;
+            }
+
+            if (id != model.Id)
+            {
+                return BadRequest();
             }
 
             var trip = activity!.Trip!;
@@ -425,23 +404,18 @@ namespace TripPlanner.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Assign(int activityId, string? assignedUserId)
         {
-            var activity = await context.Activities
-                .Include(a => a.Trip)
-                    .ThenInclude(t => t!.Participants)
-                        .ThenInclude(p => p.User)
-                .Include(a => a.Trip)
-                    .ThenInclude(t => t!.Organizer)
-                .FirstOrDefaultAsync(a => a.Id == activityId);
+            var (activity, errorResult) = await GetAuthorizedActivityAsync(
+                activityId,
+                q => q
+                    .Include(a => a.Trip)
+                        .ThenInclude(t => t!.Participants)
+                            .ThenInclude(p => p.User)
+                    .Include(a => a.Trip)
+                        .ThenInclude(t => t!.Organizer));
 
-            if (activity is null || activity.Trip is null)
+            if (errorResult is not null || activity?.Trip is null)
             {
-                return NotFound();
-            }
-
-            var authResult = await authorizationService.AuthorizeAsync(User, activity.Trip, AppPolicies.IsTripOrganizer);
-            if (!authResult.Succeeded)
-            {
-                return Forbid();
+                return errorResult ?? NotFound();
             }
 
             var normalizedUserId = string.IsNullOrWhiteSpace(assignedUserId) ? null : assignedUserId.Trim();
@@ -470,6 +444,27 @@ namespace TripPlanner.Controllers
 
             TempData["SuccessMessage"] = $"Activitatea „{activity.Title}” a fost atribuită lui {assigneeEmail}.";
             return RedirectToAction("Details", "Trips", new { id = activity.TripId }, $"activity-{activity.Id}");
+        }
+
+        private async Task<(Trip? Trip, IActionResult? ErrorResult)> GetAuthorizedTripAsync(int tripId)
+        {
+            var trip = await context.Trips
+                .Include(t => t.Participants)
+                    .ThenInclude(p => p.User)
+                .FirstOrDefaultAsync(t => t.Id == tripId);
+
+            if (trip is null)
+            {
+                return (null, NotFound());
+            }
+
+            var authResult = await authorizationService.AuthorizeAsync(User, trip, AppPolicies.IsTripOrganizer);
+            if (!authResult.Succeeded)
+            {
+                return (null, Forbid());
+            }
+
+            return (trip, null);
         }
 
         private async Task<(Activity? Activity, IActionResult? ErrorResult)> GetAuthorizedActivityAsync(

@@ -21,8 +21,11 @@ builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy(AppPolicies.IsTripOrganizer, policy =>
         policy.Requirements.Add(new TripOrganizerRequirement()));
+    options.AddPolicy(AppPolicies.IsTripMember, policy =>
+        policy.Requirements.Add(new TripMemberRequirement()));
 });
 builder.Services.AddSingleton<IAuthorizationHandler, TripOrganizerAuthorizationHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, TripMemberAuthorizationHandler>();
 
 builder.Services.Configure<FileStorageOptions>(
     builder.Configuration.GetSection(FileStorageOptions.SectionName));
