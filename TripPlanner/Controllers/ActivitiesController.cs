@@ -107,7 +107,8 @@ namespace TripPlanner.Controllers
                 Activity = activity,
                 CanManageActivity = authResult.Succeeded,
                 CanComment = isOrganizer || isParticipant,
-                MaxImageSizeBytes = fileStorageOptions.Value.MaxImageSizeBytes
+                MaxImageSizeBytes = fileStorageOptions.Value.MaxImageSizeBytes,
+                MaxVideoSizeBytes = fileStorageOptions.Value.MaxVideoSizeBytes
             };
 
             return View(viewModel);
@@ -115,7 +116,29 @@ namespace TripPlanner.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> UploadImage(int id, IFormFile? imageFile)
+        public Task<IActionResult> UploadImage(int id, IFormFile? imageFile) =>
+            SaveUploadedMediaAsync(
+                id,
+                imageFile,
+                MediaType.Image,
+                "MediaErrorMessage",
+                "Nu s-a putut încărca imaginea.",
+                "Imaginea a fost încărcată cu succes.");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> UploadVideo(int id, IFormFile? videoFile) =>
+            SaveUploadedMediaAsync(
+                id,
+                videoFile,
+                MediaType.VideoUpload,
+                "VideoErrorMessage",
+                "Nu s-a putut încărca videoclipul.",
+                "Videoclipul a fost încărcat cu succes.");
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddVideoEmbed(int id, string? videoUrl)
         {
             var (activity, errorResult) = await GetAuthorizedActivityAsync(
                 id,
@@ -126,22 +149,58 @@ namespace TripPlanner.Controllers
                 return errorResult;
             }
 
-            var storageResult = await fileStorageService.SaveFileAsync(imageFile, MediaType.Image);
-            if (!storageResult.Succeeded || string.IsNullOrWhiteSpace(storageResult.RelativePath))
+            if (!VideoEmbedUrlParser.TryNormalizeEmbedUrl(videoUrl, out var embedUrl, out var errorMessage))
             {
-                TempData["MediaErrorMessage"] = storageResult.ErrorMessage ?? "Nu s-a putut încărca imaginea.";
+                TempData["EmbedErrorMessage"] = errorMessage ?? "Link video invalid.";
+                TempData["EmbedVideoUrl"] = videoUrl;
                 return RedirectToAction(nameof(Details), new { id = activity!.Id });
             }
 
             context.MediaItems.Add(new MediaItem
             {
                 ActivityId = activity!.Id,
-                MediaType = MediaType.Image,
+                MediaType = MediaType.VideoEmbed,
+                UrlOrPath = embedUrl!
+            });
+            await context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = "Videoclipul extern a fost adăugat cu succes.";
+            return RedirectToAction(nameof(Details), new { id = activity.Id });
+        }
+
+        private async Task<IActionResult> SaveUploadedMediaAsync(
+            int id,
+            IFormFile? file,
+            MediaType expectedType,
+            string errorTempDataKey,
+            string defaultErrorMessage,
+            string successMessage)
+        {
+            var (activity, errorResult) = await GetAuthorizedActivityAsync(
+                id,
+                q => q.Include(a => a.Trip));
+
+            if (errorResult is not null)
+            {
+                return errorResult;
+            }
+
+            var storageResult = await fileStorageService.SaveFileAsync(file, expectedType);
+            if (!storageResult.Succeeded || string.IsNullOrWhiteSpace(storageResult.RelativePath))
+            {
+                TempData[errorTempDataKey] = storageResult.ErrorMessage ?? defaultErrorMessage;
+                return RedirectToAction(nameof(Details), new { id = activity!.Id });
+            }
+
+            context.MediaItems.Add(new MediaItem
+            {
+                ActivityId = activity!.Id,
+                MediaType = expectedType,
                 UrlOrPath = storageResult.RelativePath
             });
             await context.SaveChangesAsync();
 
-            TempData["SuccessMessage"] = "Imaginea a fost încărcată cu succes.";
+            TempData["SuccessMessage"] = successMessage;
             return RedirectToAction(nameof(Details), new { id = activity.Id });
         }
 

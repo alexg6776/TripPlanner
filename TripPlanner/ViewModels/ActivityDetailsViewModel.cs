@@ -11,5 +11,7 @@ namespace TripPlanner.ViewModels
         public bool CanComment { get; set; }
 
         public long MaxImageSizeBytes { get; set; }
+
+        public long MaxVideoSizeBytes { get; set; }
     }
 }

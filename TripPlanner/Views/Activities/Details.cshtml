@@ -16,12 +16,27 @@
         .OrderBy(m => m.Id)
         .ToList();
 
+    var videos = activity.MediaItems
+        .Where(m => m.MediaType is MediaType.VideoUpload or MediaType.VideoEmbed)
+        .OrderBy(m => m.Id)
+        .ToList();
+
     var comments = activity.Comments
         .OrderBy(c => c.CreatedAt)
         .ToList();
 
     var maxImageMb = Model.MaxImageSizeBytes / (1024d * 1024d);
+    var maxVideoMb = Model.MaxVideoSizeBytes / (1024d * 1024d);
     var mediaError = TempData["MediaErrorMessage"] as string;
+    var videoError = TempData["VideoErrorMessage"] as string;
+    var embedError = TempData["EmbedErrorMessage"] as string;
+    var embedVideoUrl = TempData["EmbedVideoUrl"] as string;
+
+    var activeTab = !string.IsNullOrEmpty(embedError)
+        ? "embed"
+        : !string.IsNullOrEmpty(videoError)
+            ? "video"
+            : "image";
 }
 
 <div class="mt-4">
@@ -76,58 +91,182 @@
         <div class="col-lg-7">
             <div class="card shadow-sm h-100">
                 <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">Imagini (@images.Count)</h5>
+                    <h5 class="mb-0">Conținut media (@(images.Count + videos.Count))</h5>
                 </div>
                 <div class="card-body">
                     @if (Model.CanManageActivity)
                     {
-                        <form asp-controller="Activities"
-                              asp-action="UploadImage"
-                              asp-route-id="@activity.Id"
-                              method="post"
-                              enctype="multipart/form-data"
-                              class="border rounded-3 bg-light p-3 mb-4">
-                            <label for="imageFile" class="form-label fw-semibold mb-1">Încarcă o imagine</label>
-                            <div class="input-group">
-                                <input id="imageFile"
-                                       name="imageFile"
-                                       type="file"
-                                       accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"
-                                       class="form-control @(!string.IsNullOrEmpty(mediaError) ? "is-invalid" : "")"
-                                       required />
-                                <button type="submit" class="btn btn-primary">Încarcă</button>
+                        <div class="border rounded-3 bg-light p-3 mb-4">
+                            <ul class="nav nav-pills nav-fill mb-3" id="mediaUploadTabs" role="tablist">
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link @(activeTab == "image" ? "active" : "")"
+                                            id="tab-image-btn"
+                                            data-bs-toggle="tab"
+                                            data-bs-target="#tab-image-pane"
+                                            type="button"
+                                            role="tab">
+                                        Imagine
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link @(activeTab == "video" ? "active" : "")"
+                                            id="tab-video-btn"
+                                            data-bs-toggle="tab"
+                                            data-bs-target="#tab-video-pane"
+                                            type="button"
+                                            role="tab">
+                                        Upload video
+                                    </button>
+                                </li>
+                                <li class="nav-item" role="presentation">
+                                    <button class="nav-link @(activeTab == "embed" ? "active" : "")"
+                                            id="tab-embed-btn"
+                                            data-bs-toggle="tab"
+                                            data-bs-target="#tab-embed-pane"
+                                            type="button"
+                                            role="tab">
+                                        YouTube / Vimeo
+                                    </button>
+                                </li>
+                            </ul>
+
+                            <div class="tab-content">
+                                <div class="tab-pane fade @(activeTab == "image" ? "show active" : "")" id="tab-image-pane" role="tabpanel">
+                                    <form asp-controller="Activities"
+                                          asp-action="UploadImage"
+                                          asp-route-id="@activity.Id"
+                                          method="post"
+                                          enctype="multipart/form-data">
+                                        <label for="imageFile" class="form-label fw-semibold mb-1">Încarcă o imagine</label>
+                                        <div class="input-group">
+                                            <input id="imageFile"
+                                                   name="imageFile"
+                                                   type="file"
+                                                   accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"
+                                                   class="form-control @(!string.IsNullOrEmpty(mediaError) ? "is-invalid" : "")"
+                                                   required />
+                                            <button type="submit" class="btn btn-primary">Încarcă</button>
+                                        </div>
+                                        <div class="form-text">
+                                            Formate permise: .jpg, .jpeg, .png, .gif, .webp. Dimensiune maximă: @maxImageMb.ToString("0.#") MB.
+                                        </div>
+                                        @if (!string.IsNullOrEmpty(mediaError))
+                                        {
+                                            <div class="invalid-feedback d-block">@mediaError</div>
+                                        }
+                                    </form>
+                                </div>
+
+                                <div class="tab-pane fade @(activeTab == "video" ? "show active" : "")" id="tab-video-pane" role="tabpanel">
+                                    <form asp-controller="Activities"
+                                          asp-action="UploadVideo"
+                                          asp-route-id="@activity.Id"
+                                          method="post"
+                                          enctype="multipart/form-data">
+                                        <label for="videoFile" class="form-label fw-semibold mb-1">Încarcă un videoclip</label>
+                                        <div class="input-group">
+                                            <input id="videoFile"
+                                                   name="videoFile"
+                                                   type="file"
+                                                   accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime"
+                                                   class="form-control @(!string.IsNullOrEmpty(videoError) ? "is-invalid" : "")"
+                                                   required />
+                                            <button type="submit" class="btn btn-primary">Încarcă</button>
+                                        </div>
+                                        <div class="form-text">
+                                            Formate permise: .mp4, .webm, .mov. Dimensiune maximă: @maxVideoMb.ToString("0.#") MB.
+                                        </div>
+                                        @if (!string.IsNullOrEmpty(videoError))
+                                        {
+                                            <div class="invalid-feedback d-block">@videoError</div>
+                                        }
+                                    </form>
+                                </div>
+
+                                <div class="tab-pane fade @(activeTab == "embed" ? "show active" : "")" id="tab-embed-pane" role="tabpanel">
+                                    <form asp-controller="Activities"
+                                          asp-action="AddVideoEmbed"
+                                          asp-route-id="@activity.Id"
+                                          method="post">
+                                        <label for="videoUrl" class="form-label fw-semibold mb-1">Link video YouTube sau Vimeo</label>
+                                        <div class="input-group">
+                                            <input id="videoUrl"
+                                                   name="videoUrl"
+                                                   type="url"
+                                                   value="@embedVideoUrl"
+                                                   placeholder="https://www.youtube.com/watch?v=... sau https://vimeo.com/..."
+                                                   class="form-control @(!string.IsNullOrEmpty(embedError) ? "is-invalid" : "")"
+                                                   required />
+                                            <button type="submit" class="btn btn-primary">Adaugă</button>
+                                        </div>
+                                        <div class="form-text">
+                                            Suportă linkuri YouTube (watch, youtu.be, shorts, live, embed) și Vimeo.
+                                        </div>
+                                        @if (!string.IsNullOrEmpty(embedError))
+                                        {
+                                            <div class="invalid-feedback d-block">@embedError</div>
+                                        }
+                                    </form>
+                                </div>
                             </div>
-                            <div class="form-text">
-                                Formate permise: .jpg, .jpeg, .png, .gif, .webp. Dimensiune maximă: @maxImageMb.ToString("0.#") MB.
-                            </div>
-                            @if (!string.IsNullOrEmpty(mediaError))
-                            {
-                                <div class="invalid-feedback d-block">@mediaError</div>
-                            }
-                        </form>
+                        </div>
                     }
 
-                    @if (images.Count == 0)
+                    @if (images.Count == 0 && videos.Count == 0)
                     {
-                        <p class="text-muted mb-0">Nu există încă imagini încărcate pentru această activitate.</p>
+                        <p class="text-muted mb-0">Nu există încă imagini sau videoclipuri pentru această activitate.</p>
                     }
                     else
                     {
-                        <div class="row row-cols-1 row-cols-sm-2 g-3">
-                            @foreach (var image in images)
-                            {
-                                <div class="col">
-                                    <div class="card h-100 border">
-                                        <a href="@image.UrlOrPath" target="_blank" rel="noopener noreferrer">
-                                            <img src="@image.UrlOrPath"
-                                                 alt="@activity.Title"
-                                                 class="card-img-top"
-                                                 style="height: 200px; object-fit: cover;" />
-                                        </a>
+                        @if (images.Count > 0)
+                        {
+                            <h6 class="text-secondary fw-semibold mb-2">Imagini (@images.Count)</h6>
+                            <div class="row row-cols-1 row-cols-sm-2 g-3 mb-4">
+                                @foreach (var image in images)
+                                {
+                                    <div class="col">
+                                        <div class="card h-100 border">
+                                            <a href="@image.UrlOrPath" target="_blank" rel="noopener noreferrer">
+                                                <img src="@image.UrlOrPath"
+                                                     alt="@activity.Title"
+                                                     class="card-img-top"
+                                                     style="height: 200px; object-fit: cover;" />
+                                            </a>
+                                        </div>
                                     </div>
-                                </div>
-                            }
-                        </div>
+                                }
+                            </div>
+                        }
+
+                        @if (videos.Count > 0)
+                        {
+                            <h6 class="text-secondary fw-semibold mb-2">Videoclipuri (@videos.Count)</h6>
+                            <div class="d-flex flex-column gap-3">
+                                @foreach (var video in videos)
+                                {
+                                    if (video.MediaType == MediaType.VideoEmbed)
+                                    {
+                                        <div class="ratio ratio-16x9 border rounded overflow-hidden">
+                                            <iframe src="@video.UrlOrPath"
+                                                    title="@activity.Title"
+                                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                    allowfullscreen
+                                                    loading="lazy"
+                                                    referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="border rounded overflow-hidden bg-dark">
+                                            <video controls class="w-100 d-block" style="max-height: 360px;">
+                                                <source src="@video.UrlOrPath" />
+                                                Browserul tău nu suportă redarea video HTML5.
+                                            </video>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                        }
                     }
                 </div>
             </div>

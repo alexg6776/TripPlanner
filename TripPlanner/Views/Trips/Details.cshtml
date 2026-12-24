@@ -131,10 +131,12 @@
                                             .Where(m => m.MediaType == MediaType.Image)
                                             .OrderBy(m => m.Id)
                                             .ToList();
+                                        var activityVideosCount = activity.MediaItems
+                                            .Count(m => m.MediaType is MediaType.VideoUpload or MediaType.VideoEmbed);
                                     }
-                                    @if (activityImages.Count > 0)
+                                    @if (activityImages.Count > 0 || activityVideosCount > 0)
                                     {
-                                        <div class="d-flex flex-wrap gap-2 mb-3">
+                                        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                                             @foreach (var image in activityImages)
                                             {
                                                 <a asp-controller="Activities" asp-action="Details" asp-route-id="@activity.Id" class="d-inline-block">
@@ -142,6 +144,12 @@
                                                          alt="@activity.Title"
                                                          class="rounded border"
                                                          style="width: 96px; height: 72px; object-fit: cover;" />
+                                                </a>
+                                            }
+                                            @if (activityVideosCount > 0)
+                                            {
+                                                <a asp-controller="Activities" asp-action="Details" asp-route-id="@activity.Id" class="badge bg-info text-dark text-decoration-none py-2 px-3">
+                                                    @activityVideosCount video
                                                 </a>
                                             }
                                         </div>
