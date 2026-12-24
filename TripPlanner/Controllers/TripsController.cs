@@ -73,21 +73,20 @@ namespace TripPlanner.Controllers
                 return NotFound();
             }
 
-            var isAdmin = User.IsInRole(AppRoles.Admin);
-            var isOrganizer = string.Equals(trip.OrganizerId, userId, StringComparison.Ordinal);
-            var isParticipant = trip.Participants.Any(p => string.Equals(p.UserId, userId, StringComparison.Ordinal));
-
-            if (!isAdmin && !isOrganizer && !isParticipant)
+            var memberAuthResult = await authorizationService.AuthorizeAsync(User, trip, AppPolicies.IsTripMember);
+            if (!memberAuthResult.Succeeded)
             {
                 return Forbid();
             }
 
-            var authResult = await authorizationService.AuthorizeAsync(User, trip, AppPolicies.IsTripOrganizer);
+            var isOrganizer = string.Equals(trip.OrganizerId, userId, StringComparison.Ordinal);
+            var isParticipant = trip.Participants.Any(p => string.Equals(p.UserId, userId, StringComparison.Ordinal));
+            var organizerAuthResult = await authorizationService.AuthorizeAsync(User, trip, AppPolicies.IsTripOrganizer);
 
             var viewModel = new TripDetailsViewModel
             {
                 Trip = trip,
-                CanManageTrip = authResult.Succeeded,
+                CanManageTrip = organizerAuthResult.Succeeded,
                 IsOrganizer = isOrganizer,
                 CanComment = isOrganizer || isParticipant
             };
@@ -165,15 +164,15 @@ namespace TripPlanner.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, TripFormViewModel model)
         {
-            if (model.Id.HasValue && model.Id.Value != id)
-            {
-                return BadRequest();
-            }
-
             var (trip, errorResult) = await GetAuthorizedTripAsync(id);
             if (errorResult is not null)
             {
                 return errorResult;
+            }
+
+            if (model.Id.HasValue && model.Id.Value != id)
+            {
+                return BadRequest();
             }
 
             if (!ModelState.IsValid)
