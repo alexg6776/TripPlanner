@@ -62,6 +62,8 @@ namespace TripPlanner.Controllers
                 .Include(t => t.Activities)
                     .ThenInclude(a => a.AssignedUser)
                 .Include(t => t.Activities)
+                    .ThenInclude(a => a.MediaItems)
+                .Include(t => t.Activities)
                     .ThenInclude(a => a.Comments)
                         .ThenInclude(c => c.User)
                 .FirstOrDefaultAsync(t => t.Id == id);

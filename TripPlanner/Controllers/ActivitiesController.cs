@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using TripPlanner.Authorization;
 using TripPlanner.Data;
 using TripPlanner.Models;
@@ -16,7 +17,8 @@ namespace TripPlanner.Controllers
         ApplicationDbContext context,
         UserManager<IdentityUser> userManager,
         IAuthorizationService authorizationService,
-        IFileStorageService fileStorageService) : Controller
+        IFileStorageService fileStorageService,
+        IOptions<FileStorageOptions> fileStorageOptions) : Controller
     {
         [HttpGet]
         public async Task<IActionResult> MyActivities(ActivityStatus? status = null)
@@ -63,6 +65,86 @@ namespace TripPlanner.Controllers
 
             return View(viewModel);
         }
+
+        [HttpGet]
+        public async Task<IActionResult> Details(int id)
+        {
+            var userId = userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Challenge();
+            }
+
+            var activity = await context.Activities
+                .Include(a => a.Trip)
+                    .ThenInclude(t => t!.Organizer)
+                .Include(a => a.Trip)
+                    .ThenInclude(t => t!.Participants)
+                .Include(a => a.AssignedUser)
+                .Include(a => a.MediaItems)
+                .Include(a => a.Comments)
+                    .ThenInclude(c => c.User)
+                .FirstOrDefaultAsync(a => a.Id == id);
+
+            if (activity is null || activity.Trip is null)
+            {
+                return NotFound();
+            }
+
+            var isAdmin = User.IsInRole(AppRoles.Admin);
+            var isOrganizer = string.Equals(activity.Trip.OrganizerId, userId, StringComparison.Ordinal);
+            var isParticipant = activity.Trip.Participants.Any(p => string.Equals(p.UserId, userId, StringComparison.Ordinal));
+
+            if (!isAdmin && !isOrganizer && !isParticipant)
+            {
+                return Forbid();
+            }
+
+            var authResult = await authorizationService.AuthorizeAsync(User, activity.Trip, AppPolicies.IsTripOrganizer);
+
+            var viewModel = new ActivityDetailsViewModel
+            {
+                Activity = activity,
+                CanManageActivity = authResult.Succeeded,
+                CanComment = isOrganizer || isParticipant,
+                MaxImageSizeBytes = fileStorageOptions.Value.MaxImageSizeBytes
+            };
+
+            return View(viewModel);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UploadImage(int id, IFormFile? imageFile)
+        {
+            var (activity, errorResult) = await GetAuthorizedActivityAsync(
+                id,
+                q => q.Include(a => a.Trip));
+
+            if (errorResult is not null)
+            {
+                return errorResult;
+            }
+
+            var storageResult = await fileStorageService.SaveFileAsync(imageFile, MediaType.Image);
+            if (!storageResult.Succeeded || string.IsNullOrWhiteSpace(storageResult.RelativePath))
+            {
+                TempData["MediaErrorMessage"] = storageResult.ErrorMessage ?? "Nu s-a putut încărca imaginea.";
+                return RedirectToAction(nameof(Details), new { id = activity!.Id });
+            }
+
+            context.MediaItems.Add(new MediaItem
+            {
+                ActivityId = activity!.Id,
+                MediaType = MediaType.Image,
+                UrlOrPath = storageResult.RelativePath
+            });
+            await context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = "Imaginea a fost încărcată cu succes.";
+            return RedirectToAction(nameof(Details), new { id = activity.Id });
+        }
+
         [HttpGet]
         public async Task<IActionResult> Create(int tripId)
         {
