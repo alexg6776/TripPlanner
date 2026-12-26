@@ -162,7 +162,7 @@ namespace TripPlanner.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, TripFormViewModel model)
+        public async Task<IActionResult> Edit([FromRoute] int id, TripFormViewModel model)
         {
             var (trip, errorResult) = await GetAuthorizedTripAsync(id);
             if (errorResult is not null)
