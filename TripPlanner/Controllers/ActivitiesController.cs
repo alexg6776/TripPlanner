@@ -300,7 +300,7 @@ namespace TripPlanner.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int id, ActivityFormViewModel model)
+        public async Task<IActionResult> Edit([FromRoute] int id, ActivityFormViewModel model)
         {
             var (activity, errorResult) = await GetAuthorizedActivityAsync(
                 id,
