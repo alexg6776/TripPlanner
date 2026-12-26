@@ -251,13 +251,32 @@ namespace TripPlanner.Controllers
                 return errorResult;
             }
 
+            var isSearchSubmitted = Request.Query.ContainsKey(nameof(AddParticipantViewModel.SearchTerm));
             var trimmedTerm = searchTerm?.Trim();
+            var hasValidSearch = !string.IsNullOrWhiteSpace(trimmedTerm) && trimmedTerm.Length <= 100;
+
+            if (isSearchSubmitted)
+            {
+                if (string.IsNullOrWhiteSpace(trimmedTerm))
+                {
+                    ModelState.AddModelError(
+                        nameof(AddParticipantViewModel.SearchTerm),
+                        "Introdu cel puțin un caracter pentru căutare.");
+                }
+                else if (trimmedTerm.Length > 100)
+                {
+                    ModelState.AddModelError(
+                        nameof(AddParticipantViewModel.SearchTerm),
+                        "Termenul de căutare nu poate depăși 100 de caractere.");
+                }
+            }
+
             var viewModel = new AddParticipantViewModel
             {
                 TripId = trip!.Id,
                 TripTitle = trip.Title,
                 SearchTerm = trimmedTerm,
-                HasSearched = !string.IsNullOrWhiteSpace(trimmedTerm)
+                HasSearched = hasValidSearch
             };
 
             if (viewModel.HasSearched)

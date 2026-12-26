@@ -14,8 +14,19 @@ builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
 builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.RequireConfirmedAccount = false)
     .AddRoles<IdentityRole>()
+    .AddErrorDescriber<RomanianIdentityErrorDescriber>()
     .AddEntityFrameworkStores<ApplicationDbContext>();
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    var mp = options.ModelBindingMessageProvider;
+    mp.SetValueIsInvalidAccessor(value => $"Valoarea „{value}” nu este validă.");
+    mp.SetValueMustNotBeNullAccessor(_ => "Acest câmp este obligatoriu.");
+    mp.SetAttemptedValueIsInvalidAccessor((value, field) => $"Valoarea „{value}” nu este validă pentru câmpul „{field}”.");
+    mp.SetMissingBindRequiredValueAccessor(field => $"Valoarea pentru „{field}” este obligatorie.");
+    mp.SetMissingKeyOrValueAccessor(() => "Este necesară o valoare.");
+    mp.SetUnknownValueIsInvalidAccessor(field => $"Valoarea introdusă pentru „{field}” nu este validă.");
+    mp.SetValueMustBeANumberAccessor(field => $"Câmpul „{field}” trebuie să conțină un număr valid.");
+});
 
 builder.Services.AddAuthorization(options =>
 {

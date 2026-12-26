@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace TripPlanner.ViewModels
 {
     public class AddParticipantViewModel
@@ -6,6 +8,9 @@ namespace TripPlanner.ViewModels
 
         public string TripTitle { get; set; } = string.Empty;
 
+        [Required(ErrorMessage = "Introdu cel puțin un caracter pentru căutare.")]
+        [StringLength(100, ErrorMessage = "Termenul de căutare nu poate depăși 100 de caractere.")]
+        [Display(Name = "Caută utilizator după email sau username")]
         public string? SearchTerm { get; set; }
 
         public bool HasSearched { get; set; }

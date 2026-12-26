@@ -1,8 +1,9 @@
 using System.ComponentModel.DataAnnotations;
+using TripPlanner.Validation;
 
 namespace TripPlanner.ViewModels
 {
-    public class TripFormViewModel : IValidatableObject
+    public class TripFormViewModel
     {
         public int? Id { get; set; }
 
@@ -29,16 +30,7 @@ namespace TripPlanner.ViewModels
         [Required(ErrorMessage = "Data de sfârșit este obligatorie.")]
         [DataType(DataType.Date)]
         [Display(Name = "Data de sfârșit")]
+        [DateAfter(nameof(StartDate), AllowEqual = true, ErrorMessage = "Data de sfârșit nu poate fi înaintea datei de început.")]
         public DateTime EndDate { get; set; } = DateTime.Today.AddDays(1);
-
-        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-        {
-            if (EndDate.Date < StartDate.Date)
-            {
-                yield return new ValidationResult(
-                    "Data de sfârșit nu poate fi înaintea datei de început.",
-                    [nameof(EndDate)]);
-            }
-        }
     }
 }
