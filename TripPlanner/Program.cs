@@ -29,6 +29,7 @@ builder.Services.Configure<FileStorageOptions>(
 builder.Services.Configure<AiSummaryOptions>(
     builder.Configuration.GetSection(AiSummaryOptions.SectionName));
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
+builder.Services.AddSingleton<ITripSummaryPromptBuilder, TripSummaryPromptBuilder>();
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
