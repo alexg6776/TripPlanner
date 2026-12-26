@@ -143,10 +143,15 @@
                                                    name="imageFile"
                                                    type="file"
                                                    accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"
+                                                   data-val="true"
+                                                   data-val-required="Selectează o imagine pentru încărcare."
                                                    class="form-control @(!string.IsNullOrEmpty(mediaError) ? "is-invalid" : "")"
                                                    required />
                                             <button type="submit" class="btn btn-primary">Încarcă</button>
                                         </div>
+                                        <span class="text-danger field-validation-valid small d-block mt-1"
+                                              data-valmsg-for="imageFile"
+                                              data-valmsg-replace="true"></span>
                                         <div class="form-text">
                                             Formate permise: .jpg, .jpeg, .png, .gif, .webp. Dimensiune maximă: @maxImageMb.ToString("0.#") MB.
                                         </div>
@@ -169,10 +174,15 @@
                                                    name="videoFile"
                                                    type="file"
                                                    accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime"
+                                                   data-val="true"
+                                                   data-val-required="Selectează un videoclip pentru încărcare."
                                                    class="form-control @(!string.IsNullOrEmpty(videoError) ? "is-invalid" : "")"
                                                    required />
                                             <button type="submit" class="btn btn-primary">Încarcă</button>
                                         </div>
+                                        <span class="text-danger field-validation-valid small d-block mt-1"
+                                              data-valmsg-for="videoFile"
+                                              data-valmsg-replace="true"></span>
                                         <div class="form-text">
                                             Formate permise: .mp4, .webm, .mov. Dimensiune maximă: @maxVideoMb.ToString("0.#") MB.
                                         </div>
@@ -194,11 +204,20 @@
                                                    name="videoUrl"
                                                    type="url"
                                                    value="@embedVideoUrl"
+                                                   maxlength="500"
+                                                   data-val="true"
+                                                   data-val-required="Introdu link-ul videoclipului YouTube sau Vimeo."
+                                                   data-val-url="Introdu un URL valid (ex: https://www.youtube.com/watch?v=...)."
+                                                   data-val-length="Link-ul nu poate depăși 500 de caractere."
+                                                   data-val-length-max="500"
                                                    placeholder="https://www.youtube.com/watch?v=... sau https://vimeo.com/..."
                                                    class="form-control @(!string.IsNullOrEmpty(embedError) ? "is-invalid" : "")"
                                                    required />
                                             <button type="submit" class="btn btn-primary">Adaugă</button>
                                         </div>
+                                        <span class="text-danger field-validation-valid small d-block mt-1"
+                                              data-valmsg-for="videoUrl"
+                                              data-valmsg-replace="true"></span>
                                         <div class="form-text">
                                             Suportă linkuri YouTube (watch, youtu.be, shorts, live, embed) și Vimeo.
                                         </div>
@@ -308,3 +327,7 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

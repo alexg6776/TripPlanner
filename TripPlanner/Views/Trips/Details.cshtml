@@ -209,9 +209,16 @@
                                                               name="Content"
                                                               rows="2"
                                                               maxlength="2000"
+                                                              data-val="true"
+                                                              data-val-required="Comentariul nu poate fi gol."
+                                                              data-val-length="Comentariul nu poate depăși 2000 de caractere."
+                                                              data-val-length-max="2000"
                                                               class="form-control form-control-sm @(hasCommentError ? "is-invalid" : "")"
                                                               placeholder="Scrie un comentariu despre această activitate..."
                                                               required></textarea>
+                                                    <span class="text-danger field-validation-valid small d-block mt-1"
+                                                          data-valmsg-for="Content"
+                                                          data-valmsg-replace="true"></span>
                                                     @if (hasCommentError && !string.IsNullOrEmpty(commentErrorMessage))
                                                     {
                                                         <div class="invalid-feedback d-block">@commentErrorMessage</div>
@@ -297,3 +304,7 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

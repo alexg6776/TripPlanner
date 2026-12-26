@@ -1,10 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using TripPlanner.Models;
+using TripPlanner.Validation;
 
 namespace TripPlanner.ViewModels
 {
-    public class ActivityFormViewModel : IValidatableObject
+    public class ActivityFormViewModel
     {
         public int Id { get; set; }
 
@@ -35,21 +36,12 @@ namespace TripPlanner.ViewModels
         [Required(ErrorMessage = "Data de finalizare este obligatorie.")]
         [DataType(DataType.DateTime)]
         [Display(Name = "Data de finalizare")]
+        [DateAfter(nameof(StartDate), AllowEqual = false, ErrorMessage = "Data de finalizare trebuie să fie după data de început.")]
         public DateTime EndDate { get; set; }
 
         [Display(Name = "Responsabil (opțional)")]
         public string? AssignedUserId { get; set; }
 
         public List<SelectListItem> AvailableParticipants { get; set; } = new();
-
-        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-        {
-            if (EndDate <= StartDate)
-            {
-                yield return new ValidationResult(
-                    "Data de finalizare trebuie să fie după data de început.",
-                    [nameof(EndDate)]);
-            }
-        }
     }
 }
