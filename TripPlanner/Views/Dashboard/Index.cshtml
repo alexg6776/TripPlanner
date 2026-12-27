@@ -1,6 +1,7 @@
 @model DashboardViewModel
 @{
     ViewData["Title"] = "Dashboard";
+    var totalActivities = Model.TodoActivities.Count + Model.InProgressActivities.Count + Model.CompletedActivities.Count;
 }
 
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
@@ -8,7 +9,10 @@
         <h1 class="h2 fw-bold mb-1">Dashboard</h1>
         <p class="text-muted mb-0">Bine ai revenit, @Model.UserDisplayName!</p>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Activities" asp-action="MyActivities" class="btn btn-outline-secondary">
+            Activitățile mele
+        </a>
         <a asp-controller="Trips" asp-action="Index" class="btn btn-outline-primary">
             Călătoriile mele
         </a>
@@ -18,16 +22,56 @@
     </div>
 </div>
 
-<div class="row g-4">
+<div class="row g-4 mb-4">
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white border-bottom py-3">
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
                 <h2 class="h5 fw-semibold mb-0">Călătorii viitoare</h2>
+                <span class="badge bg-primary-subtle text-primary">@Model.UpcomingTrips.Count</span>
             </div>
             <div class="card-body">
-                <p class="text-muted mb-0">
-                    Nu există călătorii viitoare de afișat momentan.
-                </p>
+                @if (!Model.UpcomingTrips.Any())
+                {
+                    <p class="text-muted mb-3">Nu ai călătorii viitoare planificate momentan.</p>
+                    <a asp-controller="Trips" asp-action="Create" class="btn btn-sm btn-primary">
+                        Creează prima ta călătorie
+                    </a>
+                }
+                else
+                {
+                    <div class="list-group list-group-flush">
+                        @foreach (var trip in Model.UpcomingTrips)
+                        {
+                            var isOrganizer = string.Equals(trip.OrganizerId, Model.CurrentUserId, StringComparison.Ordinal);
+                            var totalActs = trip.Activities.Count;
+                            var doneActs = trip.Activities.Count(a => a.Status == ActivityStatus.Completed);
+                            var percent = totalActs > 0 ? (int)Math.Round((double)doneActs * 100 / totalActs) : 0;
+
+                            <div class="list-group-item px-0 py-3">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                    <div>
+                                        <a asp-controller="Trips" asp-action="Details" asp-route-id="@trip.Id" class="fw-semibold text-decoration-none">
+                                            @trip.Title
+                                        </a>
+                                        <div class="small text-muted">
+                                            @trip.Destination &middot; @trip.StartDate.ToString("dd.MM.yyyy") – @trip.EndDate.ToString("dd.MM.yyyy")
+                                        </div>
+                                    </div>
+                                    <span class="badge @(isOrganizer ? "bg-primary" : "bg-secondary")">
+                                        @(isOrganizer ? "Organizator" : "Participant")
+                                    </span>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center small text-muted mt-2 mb-1">
+                                    <span>@trip.Participants.Count @(trip.Participants.Count == 1 ? "participant" : "participanți")</span>
+                                    <span>@doneActs/@totalActs activități finalizate (@percent%)</span>
+                                </div>
+                                <div class="progress" style="height: 6px;">
+                                    <div class="progress-bar @(percent == 100 ? "bg-success" : "bg-primary")" style="width: @percent%;"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
             </div>
         </div>
     </div>
@@ -44,35 +88,64 @@
             </div>
         </div>
     </div>
+</div>
 
-    <div class="col-12">
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h2 class="h5 fw-semibold mb-0">Activități curente grupate după status</h2>
-                <span class="badge bg-secondary-subtle text-secondary">Schelet Sprint 1</span>
-            </div>
-            <div class="card-body">
-                <div class="row g-3">
-                    <div class="col-md-4">
-                        <div class="p-3 rounded bg-light h-100">
-                            <h3 class="h6 fw-semibold text-secondary mb-2">De făcut</h3>
-                            <p class="small text-muted mb-0">Nicio activitate.</p>
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h2 class="h5 fw-semibold mb-0">Activități curente grupate după status</h2>
+        <span class="badge bg-primary-subtle text-primary">@totalActivities @(totalActivities == 1 ? "activitate" : "activități")</span>
+    </div>
+    <div class="card-body">
+        @{
+            var columns = new (string Title, string HeaderClass, List<Activity> Items)[]
+            {
+                ("De făcut", "text-secondary", Model.TodoActivities),
+                ("În desfășurare", "text-warning-emphasis", Model.InProgressActivities),
+                ("Finalizate", "text-success", Model.CompletedActivities)
+            };
+        }
+
+        <div class="row g-3">
+            @foreach (var column in columns)
+            {
+                <div class="col-lg-4">
+                    <div class="p-3 rounded-3 bg-light h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h3 class="h6 fw-bold mb-0 @column.HeaderClass">@column.Title</h3>
+                            <span class="badge bg-white text-dark border">@column.Items.Count</span>
                         </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="p-3 rounded bg-light h-100">
-                            <h3 class="h6 fw-semibold text-warning mb-2">În desfășurare</h3>
+
+                        @if (!column.Items.Any())
+                        {
                             <p class="small text-muted mb-0">Nicio activitate.</p>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="p-3 rounded bg-light h-100">
-                            <h3 class="h6 fw-semibold text-success mb-2">Finalizate</h3>
-                            <p class="small text-muted mb-0">Nicio activitate.</p>
-                        </div>
+                        }
+                        else
+                        {
+                            <div class="d-flex flex-column gap-2">
+                                @foreach (var activity in column.Items)
+                                {
+                                    <div class="bg-white border rounded-2 p-3 shadow-sm">
+                                        <div class="mb-1">
+                                            <a asp-controller="Trips"
+                                               asp-action="Details"
+                                               asp-route-id="@activity.TripId"
+                                               asp-fragment="activity-@activity.Id"
+                                               class="fw-semibold small text-dark text-decoration-none">
+                                                @activity.Title
+                                            </a>
+                                        </div>
+                                        <div class="small text-muted">
+                                            <div><strong>Călătorie:</strong> @(activity.Trip?.Title ?? "-")</div>
+                                            <div><strong>Interval:</strong> @activity.StartDate.ToString("dd.MM.yyyy HH:mm") – @activity.EndDate.ToString("dd.MM.yyyy HH:mm")</div>
+                                            <div><strong>Responsabil:</strong> @(activity.AssignedUser?.Email ?? "Neatribuită")</div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
                     </div>
                 </div>
-            </div>
+            }
         </div>
     </div>
 </div>

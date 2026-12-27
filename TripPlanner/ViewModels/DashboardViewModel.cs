@@ -6,6 +6,8 @@ namespace TripPlanner.ViewModels
     {
         public string UserDisplayName { get; set; } = string.Empty;
 
+        public string CurrentUserId { get; set; } = string.Empty;
+
         public ActivityStatus? SelectedStatus { get; set; }
 
         public List<Trip> UpcomingTrips { get; set; } = new();
