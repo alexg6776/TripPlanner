@@ -1,7 +1,29 @@
 @model DashboardViewModel
 @{
     ViewData["Title"] = "Dashboard";
-    var totalActivities = Model.TodoActivities.Count + Model.InProgressActivities.Count + Model.CompletedActivities.Count;
+    var now = DateTime.Now;
+
+    string FormatDeadlineLabel(DateTime endDate)
+    {
+        var diffDays = (endDate.Date - now.Date).Days;
+        if (endDate < now)
+        {
+            var overdueDays = Math.Max(1, (int)Math.Ceiling((now - endDate).TotalDays));
+            return overdueDays == 1 ? "Depășit cu 1 zi" : $"Depășit cu {overdueDays} zile";
+        }
+
+        if (diffDays == 0)
+        {
+            return $"Expiră azi ({endDate:HH:mm})";
+        }
+
+        if (diffDays == 1)
+        {
+            return $"Mâine ({endDate:HH:mm})";
+        }
+
+        return $"În {diffDays} zile";
+    }
 }
 
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
@@ -19,6 +41,41 @@
         <a asp-controller="Trips" asp-action="Create" class="btn btn-primary">
             + Creează călătorie
         </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Călătorii viitoare</div>
+                <div class="h3 fw-bold text-primary mb-0">@Model.UpcomingTrips.Count</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Termene apropiate (&le; 7 zile)</div>
+                <div class="h3 fw-bold @(Model.UpcomingDeadlineCount > 0 ? "text-danger" : "text-success") mb-0">@Model.UpcomingDeadlineCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted mb-1">În desfășurare</div>
+                <div class="h3 fw-bold text-warning mb-0">@Model.InProgressCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Finalizate</div>
+                <div class="h3 fw-bold text-success mb-0">@Model.CompletedCount</div>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -78,37 +135,136 @@
 
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white border-bottom py-3">
+            <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
                 <h2 class="h5 fw-semibold mb-0">Activități cu termen apropiat</h2>
+                <span class="badge @(Model.UpcomingDeadlineCount > 0 ? "bg-danger-subtle text-danger" : "bg-success-subtle text-success")">
+                    @Model.UpcomingDeadlineCount
+                </span>
             </div>
             <div class="card-body">
-                <p class="text-muted mb-0">
-                    Nu există activități cu termen apropiat momentan.
-                </p>
+                @if (!Model.UpcomingDeadlineActivities.Any())
+                {
+                    <p class="text-muted mb-0">
+                        Excelent! Nu există activități nefinalizate cu termen în următoarele 7 zile.
+                    </p>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-2">
+                        @foreach (var activity in Model.UpcomingDeadlineActivities)
+                        {
+                            var isOverdue = activity.EndDate < now;
+                            var isUrgent = !isOverdue && activity.EndDate <= now.AddDays(3);
+                            var borderClass = isOverdue
+                                ? "border-danger bg-danger-subtle bg-opacity-25"
+                                : isUrgent
+                                    ? "border-warning bg-warning-subtle bg-opacity-25"
+                                    : "border-info bg-light";
+                            var deadlineBadgeClass = isOverdue
+                                ? "bg-danger text-white"
+                                : isUrgent
+                                    ? "bg-warning text-dark"
+                                    : "bg-info-subtle text-info-emphasis";
+                            var statusBadgeClass = activity.Status == ActivityStatus.InProgress
+                                ? "bg-warning text-dark"
+                                : "bg-secondary";
+
+                            <div class="border border-start border-4 rounded-2 p-3 @borderClass">
+                                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">
+                                    <a asp-controller="Trips"
+                                       asp-action="Details"
+                                       asp-route-id="@activity.TripId"
+                                       asp-fragment="activity-@activity.Id"
+                                       class="fw-semibold text-dark text-decoration-none">
+                                        @activity.Title
+                                    </a>
+                                    <span class="badge @deadlineBadgeClass">@FormatDeadlineLabel(activity.EndDate)</span>
+                                </div>
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted">
+                                    <span>
+                                        <strong>@(activity.Trip?.Title ?? "-")</strong> &middot;
+                                        Termen: @activity.EndDate.ToString("dd.MM.yyyy HH:mm") &middot;
+                                        Responsabil: @(activity.AssignedUser?.Email ?? "Neatribuită")
+                                    </span>
+                                    <span class="badge @statusBadgeClass">@activity.Status.GetDisplayName()</span>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
             </div>
         </div>
     </div>
 </div>
 
 <div class="card border-0 shadow-sm">
-    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
         <h2 class="h5 fw-semibold mb-0">Activități curente grupate după status</h2>
-        <span class="badge bg-primary-subtle text-primary">@totalActivities @(totalActivities == 1 ? "activitate" : "activități")</span>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Filtrare activități după responsabil">
+                <a asp-controller="Dashboard" asp-action="Index"
+                   asp-route-status="@Model.SelectedStatus"
+                   class="btn @(!Model.OnlyAssignedToMe ? "btn-dark" : "btn-outline-secondary")">
+                    Toate din călătorii
+                </a>
+                <a asp-controller="Dashboard" asp-action="Index"
+                   asp-route-status="@Model.SelectedStatus"
+                   asp-route-onlyAssigned="true"
+                   class="btn @(Model.OnlyAssignedToMe ? "btn-dark" : "btn-outline-secondary")">
+                    Doar atribuite mie
+                </a>
+            </div>
+        </div>
     </div>
+
     <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <a asp-controller="Dashboard" asp-action="Index"
+               asp-route-onlyAssigned="@(Model.OnlyAssignedToMe ? (bool?)true : null)"
+               class="btn btn-sm @(Model.SelectedStatus is null ? "btn-primary" : "btn-outline-secondary")">
+                Toate <span class="badge bg-white text-dark ms-1">@Model.TotalActivitiesCount</span>
+            </a>
+            <a asp-controller="Dashboard" asp-action="Index"
+               asp-route-status="@ActivityStatus.Todo"
+               asp-route-onlyAssigned="@(Model.OnlyAssignedToMe ? (bool?)true : null)"
+               class="btn btn-sm @(Model.SelectedStatus == ActivityStatus.Todo ? "btn-secondary" : "btn-outline-secondary")">
+                De făcut <span class="badge bg-white text-dark ms-1">@Model.TodoCount</span>
+            </a>
+            <a asp-controller="Dashboard" asp-action="Index"
+               asp-route-status="@ActivityStatus.InProgress"
+               asp-route-onlyAssigned="@(Model.OnlyAssignedToMe ? (bool?)true : null)"
+               class="btn btn-sm @(Model.SelectedStatus == ActivityStatus.InProgress ? "btn-warning text-dark" : "btn-outline-secondary")">
+                În desfășurare <span class="badge bg-white text-dark ms-1">@Model.InProgressCount</span>
+            </a>
+            <a asp-controller="Dashboard" asp-action="Index"
+               asp-route-status="@ActivityStatus.Completed"
+               asp-route-onlyAssigned="@(Model.OnlyAssignedToMe ? (bool?)true : null)"
+               class="btn btn-sm @(Model.SelectedStatus == ActivityStatus.Completed ? "btn-success" : "btn-outline-secondary")">
+                Finalizate <span class="badge bg-white text-dark ms-1">@Model.CompletedCount</span>
+            </a>
+        </div>
+
         @{
-            var columns = new (string Title, string HeaderClass, List<Activity> Items)[]
+            var columns = new List<(ActivityStatus Status, string Title, string HeaderClass, List<Activity> Items)>
             {
-                ("De făcut", "text-secondary", Model.TodoActivities),
-                ("În desfășurare", "text-warning-emphasis", Model.InProgressActivities),
-                ("Finalizate", "text-success", Model.CompletedActivities)
+                (ActivityStatus.Todo, "De făcut", "text-secondary", Model.TodoActivities),
+                (ActivityStatus.InProgress, "În desfășurare", "text-warning-emphasis", Model.InProgressActivities),
+                (ActivityStatus.Completed, "Finalizate", "text-success", Model.CompletedActivities)
             };
+
+            if (Model.SelectedStatus.HasValue)
+            {
+                columns = columns.Where(c => c.Status == Model.SelectedStatus.Value).ToList();
+            }
+
+            var colClass = columns.Count == 1 ? "col-12" : "col-lg-4";
         }
 
         <div class="row g-3">
             @foreach (var column in columns)
             {
-                <div class="col-lg-4">
+                <div class="@colClass">
                     <div class="p-3 rounded-3 bg-light h-100">
                         <div class="d-flex justify-content-between align-items-center mb-3">
                             <h3 class="h6 fw-bold mb-0 @column.HeaderClass">@column.Title</h3>
@@ -117,15 +273,18 @@
 
                         @if (!column.Items.Any())
                         {
-                            <p class="small text-muted mb-0">Nicio activitate.</p>
+                            <p class="small text-muted mb-0">Nicio activitate în această categorie.</p>
                         }
                         else
                         {
                             <div class="d-flex flex-column gap-2">
                                 @foreach (var activity in column.Items)
                                 {
-                                    <div class="bg-white border rounded-2 p-3 shadow-sm">
-                                        <div class="mb-1">
+                                    var isOverdue = activity.Status != ActivityStatus.Completed && activity.EndDate < now;
+                                    var isDueSoon = activity.Status != ActivityStatus.Completed && !isOverdue && activity.EndDate <= now.AddDays(3);
+
+                                    <div class="bg-white border rounded-2 p-3 shadow-sm @(isOverdue ? "border-danger" : isDueSoon ? "border-warning" : "")">
+                                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                                             <a asp-controller="Trips"
                                                asp-action="Details"
                                                asp-route-id="@activity.TripId"
@@ -133,10 +292,19 @@
                                                class="fw-semibold small text-dark text-decoration-none">
                                                 @activity.Title
                                             </a>
+                                            @if (isOverdue)
+                                            {
+                                                <span class="badge bg-danger">Depășit</span>
+                                            }
+                                            else if (isDueSoon)
+                                            {
+                                                <span class="badge bg-warning text-dark">Urgent</span>
+                                            }
                                         </div>
+
                                         <div class="small text-muted">
                                             <div><strong>Călătorie:</strong> @(activity.Trip?.Title ?? "-")</div>
-                                            <div><strong>Interval:</strong> @activity.StartDate.ToString("dd.MM.yyyy HH:mm") – @activity.EndDate.ToString("dd.MM.yyyy HH:mm")</div>
+                                            <div><strong>Termen:</strong> @activity.EndDate.ToString("dd.MM.yyyy HH:mm")</div>
                                             <div><strong>Responsabil:</strong> @(activity.AssignedUser?.Email ?? "Neatribuită")</div>
                                         </div>
                                     </div>

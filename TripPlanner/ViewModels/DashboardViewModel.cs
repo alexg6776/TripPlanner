@@ -10,6 +10,18 @@ namespace TripPlanner.ViewModels
 
         public ActivityStatus? SelectedStatus { get; set; }
 
+        public bool OnlyAssignedToMe { get; set; }
+
+        public int TotalActivitiesCount { get; set; }
+
+        public int TodoCount { get; set; }
+
+        public int InProgressCount { get; set; }
+
+        public int CompletedCount { get; set; }
+
+        public int UpcomingDeadlineCount => UpcomingDeadlineActivities.Count;
+
         public List<Trip> UpcomingTrips { get; set; } = new();
 
         public List<Activity> UpcomingDeadlineActivities { get; set; } = new();

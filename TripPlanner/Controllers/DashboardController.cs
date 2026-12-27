@@ -14,7 +14,7 @@ namespace TripPlanner.Controllers
         UserManager<IdentityUser> userManager) : Controller
     {
         [HttpGet]
-        public async Task<IActionResult> Index(ActivityStatus? status = null)
+        public async Task<IActionResult> Index(ActivityStatus? status = null, bool onlyAssigned = false)
         {
             var userId = userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId))
@@ -23,6 +23,8 @@ namespace TripPlanner.Controllers
             }
 
             var today = DateTime.Today;
+            var now = DateTime.Now;
+            var deadlineCutoff = now.AddDays(7);
 
             var involvedTrips = await context.Trips
                 .Include(t => t.Organizer)
@@ -39,28 +41,51 @@ namespace TripPlanner.Controllers
 
             var involvedTripIds = involvedTrips.Select(t => t.Id).ToList();
 
-            var currentActivities = await context.Activities
+            var activitiesQuery = context.Activities
                 .Include(a => a.Trip)
                 .Include(a => a.AssignedUser)
-                .Where(a => a.AssignedUserId == userId || involvedTripIds.Contains(a.TripId))
-                .OrderBy(a => a.StartDate)
-                .ThenBy(a => a.EndDate)
+                .Where(a => a.AssignedUserId == userId || involvedTripIds.Contains(a.TripId));
+
+            if (onlyAssigned)
+            {
+                activitiesQuery = activitiesQuery.Where(a => a.AssignedUserId == userId);
+            }
+
+            var allActivities = await activitiesQuery
+                .OrderBy(a => a.EndDate)
+                .ThenBy(a => a.StartDate)
                 .ToListAsync();
+
+            var upcomingDeadlines = allActivities
+                .Where(a => a.Status != ActivityStatus.Completed && a.EndDate <= deadlineCutoff)
+                .OrderBy(a => a.EndDate)
+                .ToList();
 
             var viewModel = new DashboardViewModel
             {
                 UserDisplayName = User.Identity?.Name ?? "Utilizator",
                 CurrentUserId = userId,
                 SelectedStatus = status,
+                OnlyAssignedToMe = onlyAssigned,
+                TotalActivitiesCount = allActivities.Count,
+                TodoCount = allActivities.Count(a => a.Status == ActivityStatus.Todo),
+                InProgressCount = allActivities.Count(a => a.Status == ActivityStatus.InProgress),
+                CompletedCount = allActivities.Count(a => a.Status == ActivityStatus.Completed),
                 UpcomingTrips = upcomingTrips,
-                TodoActivities = currentActivities
+                UpcomingDeadlineActivities = upcomingDeadlines,
+                TodoActivities = allActivities
                     .Where(a => a.Status == ActivityStatus.Todo)
+                    .OrderBy(a => a.EndDate)
+                    .ThenBy(a => a.StartDate)
                     .ToList(),
-                InProgressActivities = currentActivities
+                InProgressActivities = allActivities
                     .Where(a => a.Status == ActivityStatus.InProgress)
+                    .OrderBy(a => a.EndDate)
+                    .ThenBy(a => a.StartDate)
                     .ToList(),
-                CompletedActivities = currentActivities
+                CompletedActivities = allActivities
                     .Where(a => a.Status == ActivityStatus.Completed)
+                    .OrderByDescending(a => a.EndDate)
                     .ToList()
             };
 
