@@ -87,7 +87,8 @@ namespace TripPlanner.Controllers
                 Trip = trip,
                 CanManageTrip = authResult.Succeeded,
                 IsOrganizer = isOrganizer,
-                CanComment = isOrganizer || isParticipant
+                CanComment = isOrganizer || isParticipant,
+                CurrentUserId = userId
             };
 
             return View(viewModel);

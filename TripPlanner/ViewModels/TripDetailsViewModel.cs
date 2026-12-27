@@ -11,5 +11,7 @@ namespace TripPlanner.ViewModels
         public bool IsOrganizer { get; set; }
 
         public bool CanComment { get; set; }
+
+        public string CurrentUserId { get; set; } = string.Empty;
     }
 }

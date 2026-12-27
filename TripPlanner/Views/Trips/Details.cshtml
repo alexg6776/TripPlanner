@@ -77,6 +77,8 @@
                     {
                         var commentErrorActivityId = TempData["CommentErrorActivityId"] as int?;
                         var commentErrorMessage = TempData["CommentErrorMessage"] as string;
+                        var editCommentErrorId = TempData["EditCommentErrorId"] as int?;
+                        var editCommentErrorMessage = TempData["EditCommentErrorMessage"] as string;
                         <div class="list-group list-group-flush">
                             @foreach (var activity in trip.Activities.OrderBy(a => a.StartDate))
                             {
@@ -86,7 +88,10 @@
                                     ActivityStatus.InProgress => "bg-warning text-dark",
                                     _ => "bg-secondary"
                                 };
-                                var comments = activity.Comments.OrderBy(c => c.CreatedAt).ToList();
+                                var comments = activity.Comments
+                                    .OrderBy(c => c.CreatedAt)
+                                    .ThenBy(c => c.Id)
+                                    .ToList();
                                 var hasCommentError = commentErrorActivityId == activity.Id;
 
                                 <div id="activity-@activity.Id" class="list-group-item px-0 py-3">
@@ -139,12 +144,73 @@
                                             <div class="d-flex flex-column gap-2 mb-3">
                                                 @foreach (var comment in comments)
                                                 {
-                                                    <div class="bg-white border rounded-2 p-2 px-3">
-                                                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
-                                                            <span class="small fw-semibold">@(comment.User?.Email ?? "Utilizator")</span>
-                                                            <span class="text-muted" style="font-size: 0.78rem;">@comment.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
+                                                    var isCommentOwner = string.Equals(comment.UserId, Model.CurrentUserId, StringComparison.Ordinal);
+                                                    var hasEditError = editCommentErrorId == comment.Id;
+
+                                                    <div id="comment-@comment.Id" class="bg-white border rounded-2 p-2 px-3">
+                                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                                            <div class="d-flex align-items-center gap-2">
+                                                                <span class="small fw-semibold">@(comment.User?.Email ?? "Utilizator")</span>
+                                                                <span class="text-muted" style="font-size: 0.78rem;">@comment.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
+                                                            </div>
+                                                            @if (isCommentOwner)
+                                                            {
+                                                                <div class="d-flex align-items-center gap-1">
+                                                                    <button type="button"
+                                                                            class="btn btn-link btn-sm text-decoration-none p-0 px-1"
+                                                                            data-bs-toggle="collapse"
+                                                                            data-bs-target="#edit-comment-@comment.Id"
+                                                                            aria-expanded="@(hasEditError ? "true" : "false")"
+                                                                            aria-controls="edit-comment-@comment.Id">
+                                                                        Editează
+                                                                    </button>
+                                                                    <form asp-controller="Comments"
+                                                                          asp-action="Delete"
+                                                                          asp-route-id="@comment.Id"
+                                                                          method="post"
+                                                                          class="d-inline m-0"
+                                                                          onsubmit="return confirm('Sigur vrei să ștergi acest comentariu?');">
+                                                                        <button type="submit" class="btn btn-link btn-sm text-danger text-decoration-none p-0 px-1">
+                                                                            Șterge
+                                                                        </button>
+                                                                    </form>
+                                                                </div>
+                                                            }
                                                         </div>
                                                         <p class="small mb-0" style="white-space: pre-line;">@comment.Content</p>
+
+                                                        @if (isCommentOwner)
+                                                        {
+                                                            <div id="edit-comment-@comment.Id" class="collapse @(hasEditError ? "show" : "") mt-2 pt-2 border-top">
+                                                                <form asp-controller="Comments" asp-action="Edit" method="post">
+                                                                    <input type="hidden" name="Id" value="@comment.Id" />
+                                                                    <div class="mb-2">
+                                                                        <label for="edit-comment-content-@comment.Id" class="visually-hidden">Editează comentariul</label>
+                                                                        <textarea id="edit-comment-content-@comment.Id"
+                                                                                  name="Content"
+                                                                                  rows="2"
+                                                                                  maxlength="2000"
+                                                                                  class="form-control form-control-sm @(hasEditError ? "is-invalid" : "")"
+                                                                                  required>@comment.Content</textarea>
+                                                                        @if (hasEditError && !string.IsNullOrEmpty(editCommentErrorMessage))
+                                                                        {
+                                                                            <div class="invalid-feedback d-block">@editCommentErrorMessage</div>
+                                                                        }
+                                                                    </div>
+                                                                    <div class="d-flex justify-content-end gap-2">
+                                                                        <button type="button"
+                                                                                class="btn btn-sm btn-outline-secondary"
+                                                                                data-bs-toggle="collapse"
+                                                                                data-bs-target="#edit-comment-@comment.Id">
+                                                                            Anulează
+                                                                        </button>
+                                                                        <button type="submit" class="btn btn-sm btn-primary">
+                                                                            Salvează modificarea
+                                                                        </button>
+                                                                    </div>
+                                                                </form>
+                                                            </div>
+                                                        }
                                                     </div>
                                                 }
                                             </div>

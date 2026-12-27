@@ -70,5 +70,85 @@ namespace TripPlanner.Controllers
             TempData["SuccessMessage"] = "Comentariul a fost adăugat.";
             return RedirectToAction("Details", "Trips", new { id = activity.TripId }, $"activity-{activity.Id}");
         }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(EditCommentViewModel model)
+        {
+            var userId = userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Challenge();
+            }
+
+            var comment = await context.Comments
+                .Include(c => c.Activity)
+                .FirstOrDefaultAsync(c => c.Id == model.Id);
+
+            if (comment is null || comment.Activity is null)
+            {
+                return NotFound();
+            }
+
+            if (!string.Equals(comment.UserId, userId, StringComparison.Ordinal))
+            {
+                return Forbid();
+            }
+
+            var trimmedContent = model.Content?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(trimmedContent))
+            {
+                TempData["EditCommentErrorId"] = comment.Id;
+                TempData["EditCommentErrorMessage"] = "Comentariul nu poate fi gol.";
+                return RedirectToAction("Details", "Trips", new { id = comment.Activity.TripId }, $"comment-{comment.Id}");
+            }
+
+            if (trimmedContent.Length > 2000)
+            {
+                TempData["EditCommentErrorId"] = comment.Id;
+                TempData["EditCommentErrorMessage"] = "Comentariul nu poate depăși 2000 de caractere.";
+                return RedirectToAction("Details", "Trips", new { id = comment.Activity.TripId }, $"comment-{comment.Id}");
+            }
+
+            comment.Content = trimmedContent;
+            await context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = "Comentariul a fost actualizat.";
+            return RedirectToAction("Details", "Trips", new { id = comment.Activity.TripId }, $"comment-{comment.Id}");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var userId = userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Challenge();
+            }
+
+            var comment = await context.Comments
+                .Include(c => c.Activity)
+                .FirstOrDefaultAsync(c => c.Id == id);
+
+            if (comment is null || comment.Activity is null)
+            {
+                return NotFound();
+            }
+
+            if (!string.Equals(comment.UserId, userId, StringComparison.Ordinal))
+            {
+                return Forbid();
+            }
+
+            var tripId = comment.Activity.TripId;
+            var activityId = comment.ActivityId;
+
+            context.Comments.Remove(comment);
+            await context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = "Comentariul a fost șters.";
+            return RedirectToAction("Details", "Trips", new { id = tripId }, $"activity-{activityId}");
+        }
     }
 }
