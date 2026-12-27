@@ -259,9 +259,9 @@ namespace TripPlanner.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AssignedUserId");
+                    b.HasIndex("TripId", "StartDate");
 
-                    b.HasIndex("TripId");
+                    b.HasIndex("AssignedUserId", "Status", "EndDate");
 
                     b.ToTable("Activities");
                 });
@@ -316,9 +316,9 @@ namespace TripPlanner.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ActivityId");
-
                     b.HasIndex("UserId");
+
+                    b.HasIndex("ActivityId", "CreatedAt");
 
                     b.ToTable("Comments");
                 });
@@ -344,7 +344,7 @@ namespace TripPlanner.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ActivityId");
+                    b.HasIndex("ActivityId", "MediaType");
 
                     b.ToTable("MediaItems");
                 });
@@ -385,6 +385,8 @@ namespace TripPlanner.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("OrganizerId");
+
+                    b.HasIndex("StartDate");
 
                     b.ToTable("Trips");
                 });

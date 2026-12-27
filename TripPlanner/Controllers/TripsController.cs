@@ -18,7 +18,7 @@ namespace TripPlanner.Controllers
         IFileStorageService fileStorageService) : Controller
     {
         [HttpGet]
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(int page = 1)
         {
             var userId = userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId))
@@ -26,10 +26,7 @@ namespace TripPlanner.Controllers
                 return Challenge();
             }
 
-            IQueryable<Trip> query = context.Trips
-                .Include(t => t.Organizer)
-                .Include(t => t.Participants)
-                .Include(t => t.Activities);
+            IQueryable<Trip> query = context.Trips.AsNoTracking();
 
             if (!User.IsInRole(AppRoles.Admin))
             {
@@ -38,12 +35,41 @@ namespace TripPlanner.Controllers
                     t.Participants.Any(p => p.UserId == userId));
             }
 
+            var totalCount = await query.CountAsync();
+            var totalPages = totalCount == 0
+                ? 1
+                : (int)Math.Ceiling(totalCount / (double)TripIndexViewModel.DefaultPageSize);
+            var currentPage = Math.Clamp(page, 1, totalPages);
+
             var trips = await query
                 .OrderBy(t => t.StartDate)
+                .ThenBy(t => t.Id)
+                .Skip((currentPage - 1) * TripIndexViewModel.DefaultPageSize)
+                .Take(TripIndexViewModel.DefaultPageSize)
+                .Select(t => new TripListItemViewModel
+                {
+                    Id = t.Id,
+                    Title = t.Title,
+                    Destination = t.Destination,
+                    Description = t.Description,
+                    StartDate = t.StartDate,
+                    EndDate = t.EndDate,
+                    OrganizerId = t.OrganizerId,
+                    ParticipantsCount = t.Participants.Count,
+                    ActivitiesCount = t.Activities.Count
+                })
                 .ToListAsync();
 
-            ViewBag.CurrentUserId = userId;
-            return View(trips);
+            var viewModel = new TripIndexViewModel
+            {
+                Trips = trips,
+                CurrentUserId = userId,
+                CurrentPage = currentPage,
+                PageSize = TripIndexViewModel.DefaultPageSize,
+                TotalCount = totalCount
+            };
+
+            return View(viewModel);
         }
 
         [HttpGet]
@@ -56,6 +82,8 @@ namespace TripPlanner.Controllers
             }
 
             var trip = await context.Trips
+                .AsNoTracking()
+                .AsSplitQuery()
                 .Include(t => t.Organizer)
                 .Include(t => t.Participants)
                     .ThenInclude(p => p.User)
@@ -141,7 +169,7 @@ namespace TripPlanner.Controllers
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
-            var (trip, errorResult) = await GetAuthorizedTripAsync(id);
+            var (trip, errorResult) = await GetAuthorizedTripAsync(id, asNoTracking: true);
             if (errorResult is not null)
             {
                 return errorResult;
@@ -198,7 +226,8 @@ namespace TripPlanner.Controllers
         {
             var (trip, errorResult) = await GetAuthorizedTripAsync(
                 id,
-                q => q.Include(t => t.Activities).Include(t => t.Participants));
+                q => q.AsSplitQuery().Include(t => t.Activities).Include(t => t.Participants),
+                asNoTracking: true);
 
             if (errorResult is not null)
             {
@@ -244,7 +273,8 @@ namespace TripPlanner.Controllers
         {
             var (trip, errorResult) = await GetAuthorizedTripAsync(
                 id,
-                q => q.Include(t => t.Participants));
+                q => q.Include(t => t.Participants),
+                asNoTracking: true);
 
             if (errorResult is not null)
             {
@@ -287,6 +317,7 @@ namespace TripPlanner.Controllers
                     .ToHashSet(StringComparer.Ordinal);
 
                 var matchedUsers = await context.Users
+                    .AsNoTracking()
                     .Where(u =>
                         (u.Email != null && u.Email.ToLower().Contains(normalized)) ||
                         (u.UserName != null && u.UserName.ToLower().Contains(normalized)))
@@ -414,9 +445,15 @@ namespace TripPlanner.Controllers
 
         private async Task<(Trip? Trip, IActionResult? ErrorResult)> GetAuthorizedTripAsync(
             int id,
-            Func<IQueryable<Trip>, IQueryable<Trip>>? include = null)
+            Func<IQueryable<Trip>, IQueryable<Trip>>? include = null,
+            bool asNoTracking = false)
         {
             IQueryable<Trip> query = context.Trips;
+            if (asNoTracking)
+            {
+                query = query.AsNoTracking();
+            }
+
             if (include is not null)
             {
                 query = include(query);

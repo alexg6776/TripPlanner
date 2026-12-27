@@ -73,6 +73,21 @@ namespace TripPlanner.Data
                 .WithMany(t => t.AiSummaries)
                 .HasForeignKey(s => s.TripId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Trip>()
+                .HasIndex(t => t.StartDate);
+
+            modelBuilder.Entity<Activity>()
+                .HasIndex(a => new { a.TripId, a.StartDate });
+
+            modelBuilder.Entity<Activity>()
+                .HasIndex(a => new { a.AssignedUserId, a.Status, a.EndDate });
+
+            modelBuilder.Entity<Comment>()
+                .HasIndex(c => new { c.ActivityId, c.CreatedAt });
+
+            modelBuilder.Entity<MediaItem>()
+                .HasIndex(m => new { m.ActivityId, m.MediaType });
         }
     }
 }
