@@ -30,6 +30,7 @@ namespace TripPlanner.Controllers
             }
 
             var assignedActivities = await context.Activities
+                .AsNoTracking()
                 .Include(a => a.Trip)
                     .ThenInclude(t => t!.Organizer)
                 .Where(a => a.AssignedUserId == userId)
@@ -76,6 +77,8 @@ namespace TripPlanner.Controllers
             }
 
             var activity = await context.Activities
+                .AsNoTracking()
+                .AsSplitQuery()
                 .Include(a => a.Trip)
                     .ThenInclude(t => t!.Organizer)
                 .Include(a => a.Trip)
@@ -256,7 +259,7 @@ namespace TripPlanner.Controllers
         [HttpGet]
         public async Task<IActionResult> Create(int tripId)
         {
-            var (trip, errorResult) = await GetAuthorizedTripAsync(tripId);
+            var (trip, errorResult) = await GetAuthorizedTripAsync(tripId, asNoTracking: true);
             if (errorResult is not null || trip is null)
             {
                 return errorResult ?? NotFound();
@@ -324,7 +327,8 @@ namespace TripPlanner.Controllers
                 id,
                 q => q.Include(a => a.Trip)
                     .ThenInclude(t => t!.Participants)
-                        .ThenInclude(p => p.User));
+                        .ThenInclude(p => p.User),
+                asNoTracking: true);
 
             if (errorResult is not null)
             {
@@ -403,10 +407,12 @@ namespace TripPlanner.Controllers
             var (activity, errorResult) = await GetAuthorizedActivityAsync(
                 id,
                 q => q
+                    .AsSplitQuery()
                     .Include(a => a.Trip)
                     .Include(a => a.AssignedUser)
                     .Include(a => a.Comments)
-                    .Include(a => a.MediaItems));
+                    .Include(a => a.MediaItems),
+                asNoTracking: true);
 
             if (errorResult is not null)
             {
@@ -496,9 +502,17 @@ namespace TripPlanner.Controllers
             return RedirectToAction("Details", "Trips", new { id = activity.TripId }, $"activity-{activity.Id}");
         }
 
-        private async Task<(Trip? Trip, IActionResult? ErrorResult)> GetAuthorizedTripAsync(int tripId)
+        private async Task<(Trip? Trip, IActionResult? ErrorResult)> GetAuthorizedTripAsync(
+            int tripId,
+            bool asNoTracking = false)
         {
-            var trip = await context.Trips
+            IQueryable<Trip> query = context.Trips;
+            if (asNoTracking)
+            {
+                query = query.AsNoTracking();
+            }
+
+            var trip = await query
                 .Include(t => t.Participants)
                     .ThenInclude(p => p.User)
                 .FirstOrDefaultAsync(t => t.Id == tripId);
@@ -519,9 +533,15 @@ namespace TripPlanner.Controllers
 
         private async Task<(Activity? Activity, IActionResult? ErrorResult)> GetAuthorizedActivityAsync(
             int id,
-            Func<IQueryable<Activity>, IQueryable<Activity>>? include = null)
+            Func<IQueryable<Activity>, IQueryable<Activity>>? include = null,
+            bool asNoTracking = false)
         {
             IQueryable<Activity> query = context.Activities;
+            if (asNoTracking)
+            {
+                query = query.AsNoTracking();
+            }
+
             if (include is not null)
             {
                 query = include(query);
