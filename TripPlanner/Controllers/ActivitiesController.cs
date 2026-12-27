@@ -115,7 +115,9 @@ namespace TripPlanner.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public Task<IActionResult> UploadImage(int id, IFormFile? imageFile) =>
+        [RequestSizeLimit(104_857_600)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 104_857_600)]
+        public Task<IActionResult> UploadImage([FromRoute] int id, IFormFile? imageFile) =>
             SaveUploadedMediaAsync(
                 id,
                 imageFile,
@@ -126,7 +128,9 @@ namespace TripPlanner.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public Task<IActionResult> UploadVideo(int id, IFormFile? videoFile) =>
+        [RequestSizeLimit(104_857_600)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 104_857_600)]
+        public Task<IActionResult> UploadVideo([FromRoute] int id, IFormFile? videoFile) =>
             SaveUploadedMediaAsync(
                 id,
                 videoFile,
@@ -137,7 +141,7 @@ namespace TripPlanner.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddVideoEmbed(int id, string? videoUrl)
+        public async Task<IActionResult> AddVideoEmbed([FromRoute] int id, string? videoUrl)
         {
             var (activity, errorResult) = await GetAuthorizedActivityAsync(
                 id,
@@ -165,6 +169,42 @@ namespace TripPlanner.Controllers
 
             TempData["SuccessMessage"] = "Videoclipul extern a fost adăugat cu succes.";
             return RedirectToAction(nameof(Details), new { id = activity.Id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteMedia([FromRoute] int id)
+        {
+            var mediaItem = await context.MediaItems
+                .Include(m => m.Activity)
+                    .ThenInclude(a => a!.Trip)
+                .FirstOrDefaultAsync(m => m.Id == id);
+
+            if (mediaItem is null || mediaItem.Activity is null || mediaItem.Activity.Trip is null)
+            {
+                return NotFound();
+            }
+
+            var authResult = await authorizationService.AuthorizeAsync(User, mediaItem.Activity.Trip, AppPolicies.IsTripOrganizer);
+            if (!authResult.Succeeded)
+            {
+                return Forbid();
+            }
+
+            var activityId = mediaItem.ActivityId;
+            var mediaPath = mediaItem.UrlOrPath;
+            var isImage = mediaItem.MediaType == MediaType.Image;
+
+            context.MediaItems.Remove(mediaItem);
+            await context.SaveChangesAsync();
+
+            fileStorageService.DeleteFile(mediaPath);
+
+            TempData["SuccessMessage"] = isImage
+                ? "Imaginea a fost ștearsă."
+                : "Videoclipul a fost șters.";
+
+            return RedirectToAction(nameof(Details), new { id = activityId });
         }
 
         private async Task<IActionResult> SaveUploadedMediaAsync(
@@ -197,7 +237,17 @@ namespace TripPlanner.Controllers
                 MediaType = expectedType,
                 UrlOrPath = storageResult.RelativePath
             });
-            await context.SaveChangesAsync();
+
+            try
+            {
+                await context.SaveChangesAsync();
+            }
+            catch
+            {
+                fileStorageService.DeleteFile(storageResult.RelativePath);
+                TempData[errorTempDataKey] = "Nu s-a putut salva elementul media în baza de date. Încearcă din nou.";
+                return RedirectToAction(nameof(Details), new { id = activity.Id });
+            }
 
             TempData["SuccessMessage"] = successMessage;
             return RedirectToAction(nameof(Details), new { id = activity.Id });

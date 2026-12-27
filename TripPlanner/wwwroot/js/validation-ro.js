@@ -81,7 +81,45 @@
                 options.messages["dateafter"] = options.message;
             }
         });
+
+        $.validator.unobtrusive.adapters.add("filesize", ["max"], function (options) {
+            var maxBytes = Number(options.params.max);
+            if (!Number.isNaN(maxBytes) && maxBytes > 0) {
+                options.rules["filesize"] = maxBytes;
+                if (options.message) {
+                    options.messages["filesize"] = options.message;
+                }
+            }
+        });
+
+        $.validator.unobtrusive.adapters.add("fileext", ["exts"], function (options) {
+            if (options.params.exts) {
+                options.rules["fileext"] = options.params.exts;
+                if (options.message) {
+                    options.messages["fileext"] = options.message;
+                }
+            }
+        });
     }
+
+    $.validator.addMethod("filesize", function (value, element, maxBytes) {
+        if (this.optional(element) || !element.files || element.files.length === 0) {
+            return true;
+        }
+        var file = element.files[0];
+        return file.size <= maxBytes;
+    });
+
+    $.validator.addMethod("fileext", function (value, element, allowedExts) {
+        if (this.optional(element) || !element.files || element.files.length === 0) {
+            return true;
+        }
+        var fileName = (element.files[0].name || "").toLowerCase();
+        var list = String(allowedExts).toLowerCase().split(",");
+        return list.some(function (ext) {
+            return ext && fileName.endsWith(ext.trim());
+        });
+    });
 
     $(function () {
         $("[data-val-dateafter-other]").each(function () {

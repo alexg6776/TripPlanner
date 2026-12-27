@@ -145,6 +145,10 @@
                                                    accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp"
                                                    data-val="true"
                                                    data-val-required="Selectează o imagine pentru încărcare."
+                                                   data-val-fileext="Format invalid pentru imagine. Formate permise: .jpg, .jpeg, .png, .gif, .webp."
+                                                   data-val-fileext-exts=".jpg,.jpeg,.png,.gif,.webp"
+                                                   data-val-filesize="Imaginea depășește dimensiunea maximă admisă (@maxImageMb.ToString("0.#") MB)."
+                                                   data-val-filesize-max="@Model.MaxImageSizeBytes"
                                                    class="form-control @(!string.IsNullOrEmpty(mediaError) ? "is-invalid" : "")"
                                                    required />
                                             <button type="submit" class="btn btn-primary">Încarcă</button>
@@ -176,6 +180,10 @@
                                                    accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime"
                                                    data-val="true"
                                                    data-val-required="Selectează un videoclip pentru încărcare."
+                                                   data-val-fileext="Format invalid pentru video. Formate permise: .mp4, .webm, .mov."
+                                                   data-val-fileext-exts=".mp4,.webm,.mov"
+                                                   data-val-filesize="Videoclipul depășește dimensiunea maximă admisă (@maxVideoMb.ToString("0.#") MB)."
+                                                   data-val-filesize-max="@Model.MaxVideoSizeBytes"
                                                    class="form-control @(!string.IsNullOrEmpty(videoError) ? "is-invalid" : "")"
                                                    required />
                                             <button type="submit" class="btn btn-primary">Încarcă</button>
@@ -251,6 +259,21 @@
                                                      class="card-img-top"
                                                      style="height: 200px; object-fit: cover;" />
                                             </a>
+                                            @if (Model.CanManageActivity)
+                                            {
+                                                <div class="card-footer bg-white py-2 d-flex justify-content-end">
+                                                    <form asp-controller="Activities"
+                                                          asp-action="DeleteMedia"
+                                                          asp-route-id="@image.Id"
+                                                          method="post"
+                                                          class="m-0"
+                                                          onsubmit="return confirm('Sigur vrei să ștergi această imagine?');">
+                                                        <button type="submit" class="btn btn-outline-danger btn-sm">
+                                                            Șterge
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            }
                                         </div>
                                     </div>
                                 }
@@ -263,26 +286,46 @@
                             <div class="d-flex flex-column gap-3">
                                 @foreach (var video in videos)
                                 {
-                                    if (video.MediaType == MediaType.VideoEmbed)
-                                    {
-                                        <div class="ratio ratio-16x9 border rounded overflow-hidden">
-                                            <iframe src="@video.UrlOrPath"
-                                                    title="@activity.Title"
-                                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                                    allowfullscreen
-                                                    loading="lazy"
-                                                    referrerpolicy="strict-origin-when-cross-origin"></iframe>
-                                        </div>
-                                    }
-                                    else
-                                    {
-                                        <div class="border rounded overflow-hidden bg-dark">
-                                            <video controls class="w-100 d-block" style="max-height: 360px;">
-                                                <source src="@video.UrlOrPath" />
-                                                Browserul tău nu suportă redarea video HTML5.
-                                            </video>
-                                        </div>
-                                    }
+                                    <div class="border rounded overflow-hidden">
+                                        @if (video.MediaType == MediaType.VideoEmbed)
+                                        {
+                                            <div class="ratio ratio-16x9">
+                                                <iframe src="@video.UrlOrPath"
+                                                        title="@activity.Title"
+                                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                                        allowfullscreen
+                                                        loading="lazy"
+                                                        referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="bg-dark">
+                                                <video controls class="w-100 d-block" style="max-height: 360px;">
+                                                    <source src="@video.UrlOrPath" />
+                                                    Browserul tău nu suportă redarea video HTML5.
+                                                </video>
+                                            </div>
+                                        }
+                                        @if (Model.CanManageActivity)
+                                        {
+                                            <div class="bg-white border-top px-3 py-2 d-flex justify-content-between align-items-center">
+                                                <small class="text-muted">
+                                                    @(video.MediaType == MediaType.VideoEmbed ? "Video extern (embed)" : "Video încărcat")
+                                                </small>
+                                                <form asp-controller="Activities"
+                                                      asp-action="DeleteMedia"
+                                                      asp-route-id="@video.Id"
+                                                      method="post"
+                                                      class="m-0"
+                                                      onsubmit="return confirm('Sigur vrei să ștergi acest videoclip?');">
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                                                        Șterge
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        }
+                                    </div>
                                 }
                             </div>
                         }
