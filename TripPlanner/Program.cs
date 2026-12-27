@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TripPlanner.Authorization;
@@ -44,6 +45,16 @@ builder.Services.Configure<AiSummaryOptions>(
     builder.Configuration.GetSection(AiSummaryOptions.SectionName));
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 
+const long maxUploadRequestBytes = 104_857_600; // 100 MB plafon HTTP pentru a permite validarea cu mesaj clar în controller
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = maxUploadRequestBytes;
+});
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = maxUploadRequestBytes;
+});
+
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.AccessDeniedPath = "/Home/AccessDenied";
@@ -70,6 +81,7 @@ else
 app.UseStatusCodePagesWithReExecute("/Home/StatusCode", "?code={0}");
 
 app.UseHttpsRedirection();
+app.UseStaticFiles();
 app.UseRouting();
 
 app.UseAuthentication();
