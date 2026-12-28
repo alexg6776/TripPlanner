@@ -33,9 +33,14 @@ namespace TripPlanner.Services
             MediaType? expectedType = null,
             CancellationToken cancellationToken = default)
         {
-            if (file is null || file.Length == 0)
+            if (file is null)
             {
-                return FileStorageResult.Failure("Te rugăm să selectezi un fișier valid (nevid).");
+                return FileStorageResult.Failure("Nu a fost primit niciun fișier. Selectează un fișier și încearcă din nou.");
+            }
+
+            if (file.Length == 0)
+            {
+                return FileStorageResult.Failure("Fișierul selectat este gol (0 bytes). Te rugăm să alegi un fișier valid.");
             }
 
             if (expectedType == MediaType.VideoEmbed)
@@ -43,10 +48,18 @@ namespace TripPlanner.Services
                 return FileStorageResult.Failure("Tipul VideoEmbed folosește un URL extern, nu încărcare locală.");
             }
 
-            var extension = Path.GetExtension(file.FileName);
+            var safeFileName = Path.GetFileName(file.FileName);
+            var extension = Path.GetExtension(safeFileName);
             if (string.IsNullOrWhiteSpace(extension))
             {
-                return FileStorageResult.Failure("Fișierul trebuie să aibă o extensie validă.");
+                var allowedList = expectedType == MediaType.Image
+                    ? ".jpg, .jpeg, .png, .gif, .webp"
+                    : expectedType == MediaType.VideoUpload
+                        ? ".mp4, .webm, .mov"
+                        : ".jpg, .jpeg, .png, .gif, .webp, .mp4, .webm, .mov";
+
+                return FileStorageResult.Failure(
+                    $"Fișierul „{safeFileName}” nu are o extensie validă. Formate permise: {allowedList}.");
             }
 
             var detectedType = ResolveAndValidateType(extension, file.ContentType, expectedType, out var typeError);
@@ -61,19 +74,33 @@ namespace TripPlanner.Services
 
             if (file.Length > maxSizeBytes)
             {
+                var actualMb = file.Length / (1024d * 1024d);
                 var maxMb = maxSizeBytes / (1024d * 1024d);
                 return FileStorageResult.Failure(
-                    $"Fișierul depășește dimensiunea maximă admisă ({maxMb:0.#} MB).");
+                    $"Fișierul „{safeFileName}” ({actualMb:0.0} MB) depășește dimensiunea maximă admisă ({maxMb:0.#} MB).");
             }
 
             var uploadsRoot = GetUploadsRootPath();
-            Directory.CreateDirectory(uploadsRoot);
-
             var uniqueFileName = $"{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
             var fullPath = Path.Combine(uploadsRoot, uniqueFileName);
 
-            await using var stream = new FileStream(fullPath, FileMode.CreateNew);
-            await file.CopyToAsync(stream, cancellationToken);
+            try
+            {
+                Directory.CreateDirectory(uploadsRoot);
+                await using var stream = new FileStream(fullPath, FileMode.CreateNew);
+                await file.CopyToAsync(stream, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                TryDeletePartialFile(fullPath);
+                return FileStorageResult.Failure("Încărcarea fișierului a fost întreruptă înainte de finalizare. Încearcă din nou.");
+            }
+            catch (Exception ex)
+            {
+                TryDeletePartialFile(fullPath);
+                logger.LogError(ex, "Eroare la salvarea fișierului {FileName} în {FullPath}.", safeFileName, fullPath);
+                return FileStorageResult.Failure("A apărut o eroare la salvarea fișierului pe disc. Verifică fișierul și încearcă din nou.");
+            }
 
             var relativePath = $"/{UploadsFolderName}/{uniqueFileName}";
             logger.LogInformation("Fișier salvat local la {RelativePath} ({Size} bytes).", relativePath, file.Length);
@@ -120,8 +147,30 @@ namespace TripPlanner.Services
 
             if (File.Exists(candidatePath))
             {
-                File.Delete(candidatePath);
-                logger.LogInformation("Fișier șters din stocarea locală: {RelativePath}", relativePath);
+                try
+                {
+                    File.Delete(candidatePath);
+                    logger.LogInformation("Fișier șters din stocarea locală: {RelativePath}", relativePath);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    logger.LogWarning(ex, "Nu s-a putut șterge fișierul local {RelativePath}.", relativePath);
+                }
+            }
+        }
+
+        private void TryDeletePartialFile(string fullPath)
+        {
+            try
+            {
+                if (File.Exists(fullPath))
+                {
+                    File.Delete(fullPath);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(ex, "Nu s-a putut curăța fișierul parțial {FullPath}.", fullPath);
             }
         }
 
@@ -152,7 +201,7 @@ namespace TripPlanner.Services
             {
                 if (!isAllowedImage)
                 {
-                    errorMessage = "Format invalid pentru imagine. Formate permise: .jpg, .jpeg, .png, .gif, .webp.";
+                    errorMessage = $"Format invalid pentru imagine ({extension}). Formate permise: .jpg, .jpeg, .png, .gif, .webp.";
                     return null;
                 }
 
@@ -164,7 +213,7 @@ namespace TripPlanner.Services
             {
                 if (!isAllowedVideo)
                 {
-                    errorMessage = "Format invalid pentru video. Formate permise: .mp4, .webm, .mov.";
+                    errorMessage = $"Format invalid pentru video ({extension}). Formate permise: .mp4, .webm, .mov.";
                     return null;
                 }
 

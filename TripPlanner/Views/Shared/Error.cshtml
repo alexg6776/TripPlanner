@@ -1,13 +1,16 @@
 @model ErrorViewModel
 @{
-    ViewData["Title"] = "Eroare";
+    var errorTitle = ViewData["ErrorTitle"] as string ?? "A apărut o problemă neașteptată";
+    var errorMessage = ViewData["ErrorMessage"] as string
+        ?? "Ne pare rău, cererea ta nu a putut fi procesată. Te rugăm să încerci din nou mai târziu.";
+    ViewData["Title"] = ViewData["ErrorTitle"] as string ?? "Eroare";
 }
 
 <div class="error-page text-center py-5 my-4">
     <div class="error-code display-1 fw-bold text-danger mb-2">Eroare</div>
-    <h1 class="h2 fw-semibold mb-3">A apărut o problemă neașteptată</h1>
+    <h1 class="h2 fw-semibold mb-3">@errorTitle</h1>
     <p class="text-muted mx-auto mb-4" style="max-width: 520px;">
-        Ne pare rău, cererea ta nu a putut fi procesată. Te rugăm să încerci din nou mai târziu.
+        @errorMessage
     </p>
 
     @if (Model.ShowRequestId)

@@ -24,6 +24,7 @@ namespace TripPlanner.Controllers
             }
 
             var activity = await context.Activities
+                .AsNoTracking()
                 .Include(a => a.Trip)
                     .ThenInclude(t => t!.Participants)
                 .FirstOrDefaultAsync(a => a.Id == model.ActivityId);
