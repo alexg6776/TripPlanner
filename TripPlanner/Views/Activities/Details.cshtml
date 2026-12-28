@@ -46,33 +46,33 @@
         </a>
     </div>
 
-    <div class="card shadow-sm mb-4">
-        <div class="card-body p-4">
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
-                <div>
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-3 p-sm-4">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start gap-3 mb-3">
+                <div class="min-w-0">
                     <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                        <h2 class="mb-0">@activity.Title</h2>
+                        <h2 class="mb-0 text-break">@activity.Title</h2>
                         <span class="badge @badgeClass">@activity.Status.GetDisplayName()</span>
                     </div>
-                    <p class="text-muted mb-0">
+                    <p class="text-muted mb-0 text-break">
                         <strong>Călătorie:</strong> @trip.Title (@trip.Destination)
                     </p>
                 </div>
 
                 @if (Model.CanManageActivity)
                 {
-                    <div class="d-flex gap-2">
-                        <a asp-controller="Activities" asp-action="Edit" asp-route-id="@activity.Id" class="btn btn-outline-primary btn-sm">
+                    <div class="d-flex flex-wrap gap-2 flex-shrink-0 btn-mobile-block">
+                        <a asp-controller="Activities" asp-action="Edit" asp-route-id="@activity.Id" class="btn btn-outline-primary btn-sm flex-fill flex-sm-grow-0">
                             Editează
                         </a>
-                        <a asp-controller="Activities" asp-action="Delete" asp-route-id="@activity.Id" class="btn btn-outline-danger btn-sm">
+                        <a asp-controller="Activities" asp-action="Delete" asp-route-id="@activity.Id" class="btn btn-outline-danger btn-sm flex-fill flex-sm-grow-0">
                             Șterge
                         </a>
                     </div>
                 }
             </div>
 
-            <p class="mb-3">@activity.Description</p>
+            <p class="mb-3 text-break">@activity.Description</p>
 
             <div class="d-flex flex-wrap gap-4 small text-muted">
                 <span>
@@ -89,15 +89,15 @@
 
     <div class="row g-4">
         <div class="col-lg-7">
-            <div class="card shadow-sm h-100">
-                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h5 class="mb-0">Conținut media (@(images.Count + videos.Count))</h5>
                 </div>
                 <div class="card-body">
                     @if (Model.CanManageActivity)
                     {
                         <div class="border rounded-3 bg-light p-3 mb-4">
-                            <ul class="nav nav-pills nav-fill mb-3" id="mediaUploadTabs" role="tablist">
+                            <ul class="nav nav-pills flex-column flex-sm-row nav-fill gap-1 mb-3" id="mediaUploadTabs" role="tablist">
                                 <li class="nav-item" role="presentation">
                                     <button class="nav-link @(activeTab == "image" ? "active" : "")"
                                             id="tab-image-btn"
@@ -252,12 +252,11 @@
                                 @foreach (var image in images)
                                 {
                                     <div class="col">
-                                        <div class="card h-100 border">
+                                        <div class="card h-100 border activity-media-card">
                                             <a href="@image.UrlOrPath" target="_blank" rel="noopener noreferrer">
                                                 <img src="@image.UrlOrPath"
                                                      alt="@activity.Title"
-                                                     class="card-img-top"
-                                                     style="height: 200px; object-fit: cover;" />
+                                                     class="card-img-top activity-media-img" />
                                             </a>
                                             @if (Model.CanManageActivity)
                                             {
@@ -335,7 +334,7 @@
         </div>
 
         <div class="col-lg-5">
-            <div class="card shadow-sm h-100">
+            <div class="card border-0 shadow-sm h-100">
                 <div class="card-header bg-white py-3">
                     <h5 class="mb-0">Comentarii (@comments.Count)</h5>
                 </div>
@@ -350,11 +349,11 @@
                             @foreach (var comment in comments)
                             {
                                 <div class="border rounded-2 p-2 px-3 bg-light">
-                                    <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
-                                        <span class="small fw-semibold">@(comment.User?.Email ?? "Utilizator")</span>
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
+                                        <span class="small fw-semibold text-break">@(comment.User?.Email ?? "Utilizator")</span>
                                         <span class="text-muted" style="font-size: 0.78rem;">@comment.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
                                     </div>
-                                    <p class="small mb-0" style="white-space: pre-line;">@comment.Content</p>
+                                    <p class="small mb-0 text-break" style="white-space: pre-line;">@comment.Content</p>
                                 </div>
                             }
                         </div>
