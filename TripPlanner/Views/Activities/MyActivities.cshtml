@@ -141,13 +141,27 @@ else
                                     <strong>Interval:</strong>
                                     @activity.StartDate.ToString("dd.MM.yyyy HH:mm") – @activity.EndDate.ToString("dd.MM.yyyy HH:mm")
                                 </span>
-                                <a asp-controller="Trips"
-                                   asp-action="Details"
-                                   asp-route-id="@trip.Id"
-                                   asp-fragment="activity-@activity.Id"
-                                   class="text-decoration-none small">
-                                    Deschide în călătorie &rarr;
-                                </a>
+                                <div class="d-flex flex-wrap align-items-center gap-3">
+                                    <form asp-controller="Activities" asp-action="UpdateStatus" method="post" class="d-flex align-items-center gap-2 m-0">
+                                        <input type="hidden" name="activityId" value="@activity.Id" />
+                                        <input type="hidden" name="returnUrl" value="@Url.Action("MyActivities", "Activities", new { status = Model.SelectedStatus })" />
+                                        <label for="my-status-@activity.Id" class="visually-hidden">Status activitate</label>
+                                        <select id="my-status-@activity.Id" name="status" class="form-select form-select-sm" style="width: auto;">
+                                            @foreach (ActivityStatus statusOption in Enum.GetValues<ActivityStatus>())
+                                            {
+                                                <option value="@statusOption" selected="@(activity.Status == statusOption ? "selected" : null)">@statusOption.GetDisplayName()</option>
+                                            }
+                                        </select>
+                                        <button type="submit" class="btn btn-sm btn-outline-success">Actualizează</button>
+                                    </form>
+                                    <a asp-controller="Trips"
+                                       asp-action="Details"
+                                       asp-route-id="@trip.Id"
+                                       asp-fragment="activity-@activity.Id"
+                                       class="text-decoration-none small">
+                                        Deschide în călătorie &rarr;
+                                    </a>
+                                </div>
                             </div>
                         </div>
                     }

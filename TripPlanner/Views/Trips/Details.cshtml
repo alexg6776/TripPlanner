@@ -93,6 +93,8 @@
                                     .ThenBy(c => c.Id)
                                     .ToList();
                                 var hasCommentError = commentErrorActivityId == activity.Id;
+                                var canChangeStatus = Model.CanManageTrip
+                                    || string.Equals(activity.AssignedUserId, Model.CurrentUserId, StringComparison.Ordinal);
 
                                 <div id="activity-@activity.Id" class="list-group-item px-0 py-3">
                                     <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
@@ -111,23 +113,43 @@
                                         </span>
                                     </div>
 
-                                    @if (Model.CanManageTrip)
+                                    @if (Model.CanManageTrip || canChangeStatus)
                                     {
-                                        <form asp-controller="Activities" asp-action="Assign" method="post" class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                                            <input type="hidden" name="activityId" value="@activity.Id" />
-                                            <label for="assign-@activity.Id" class="small fw-semibold text-secondary mb-0">Atribuie participant:</label>
-                                            <select id="assign-@activity.Id" name="assignedUserId" class="form-select form-select-sm" style="max-width: 280px;">
-                                                <option value="" selected="@(string.IsNullOrEmpty(activity.AssignedUserId) ? "selected" : null)">Neatribuită</option>
-                                                @foreach (var participant in trip.Participants.OrderByDescending(p => p.UserId == trip.OrganizerId).ThenBy(p => p.User?.Email))
-                                                {
-                                                    var label = participant.UserId == trip.OrganizerId
-                                                        ? $"{participant.User?.Email ?? participant.UserId} (Organizator)"
-                                                        : (participant.User?.Email ?? participant.UserId);
-                                                    <option value="@participant.UserId" selected="@(activity.AssignedUserId == participant.UserId ? "selected" : null)">@label</option>
-                                                }
-                                            </select>
-                                            <button type="submit" class="btn btn-sm btn-outline-primary">Salvează</button>
-                                        </form>
+                                        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+                                            @if (canChangeStatus)
+                                            {
+                                                <form asp-controller="Activities" asp-action="UpdateStatus" method="post" class="d-flex flex-wrap align-items-center gap-2">
+                                                    <input type="hidden" name="activityId" value="@activity.Id" />
+                                                    <label for="status-@activity.Id" class="small fw-semibold text-secondary mb-0">Status:</label>
+                                                    <select id="status-@activity.Id" name="status" class="form-select form-select-sm" style="width: auto;">
+                                                        @foreach (ActivityStatus statusOption in Enum.GetValues<ActivityStatus>())
+                                                        {
+                                                            <option value="@statusOption" selected="@(activity.Status == statusOption ? "selected" : null)">@statusOption.GetDisplayName()</option>
+                                                        }
+                                                    </select>
+                                                    <button type="submit" class="btn btn-sm btn-outline-success">Actualizează</button>
+                                                </form>
+                                            }
+
+                                            @if (Model.CanManageTrip)
+                                            {
+                                                <form asp-controller="Activities" asp-action="Assign" method="post" class="d-flex flex-wrap align-items-center gap-2">
+                                                    <input type="hidden" name="activityId" value="@activity.Id" />
+                                                    <label for="assign-@activity.Id" class="small fw-semibold text-secondary mb-0">Atribuie participant:</label>
+                                                    <select id="assign-@activity.Id" name="assignedUserId" class="form-select form-select-sm" style="max-width: 260px;">
+                                                        <option value="" selected="@(string.IsNullOrEmpty(activity.AssignedUserId) ? "selected" : null)">Neatribuită</option>
+                                                        @foreach (var participant in trip.Participants.OrderByDescending(p => p.UserId == trip.OrganizerId).ThenBy(p => p.User?.Email))
+                                                        {
+                                                            var label = participant.UserId == trip.OrganizerId
+                                                                ? $"{participant.User?.Email ?? participant.UserId} (Organizator)"
+                                                                : (participant.User?.Email ?? participant.UserId);
+                                                            <option value="@participant.UserId" selected="@(activity.AssignedUserId == participant.UserId ? "selected" : null)">@label</option>
+                                                        }
+                                                    </select>
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary">Salvează</button>
+                                                </form>
+                                            }
+                                        </div>
                                     }
 
                                     <div class="bg-light rounded-3 p-3">

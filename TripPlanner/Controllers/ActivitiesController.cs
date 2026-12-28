@@ -196,6 +196,51 @@ namespace TripPlanner.Controllers
             return RedirectToAction("Details", "Trips", new { id = activity.TripId }, $"activity-{activity.Id}");
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> UpdateStatus(int activityId, ActivityStatus status, string? returnUrl = null)
+        {
+            var userId = userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Challenge();
+            }
+
+            if (!Enum.IsDefined(typeof(ActivityStatus), status))
+            {
+                return BadRequest();
+            }
+
+            var activity = await context.Activities
+                .Include(a => a.Trip)
+                .FirstOrDefaultAsync(a => a.Id == activityId);
+
+            if (activity is null || activity.Trip is null)
+            {
+                return NotFound();
+            }
+
+            var authResult = await authorizationService.AuthorizeAsync(User, activity.Trip, AppPolicies.IsTripOrganizer);
+            var isAssignedMember = string.Equals(activity.AssignedUserId, userId, StringComparison.Ordinal);
+
+            if (!authResult.Succeeded && !isAssignedMember)
+            {
+                return Forbid();
+            }
+
+            activity.Status = status;
+            await context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = $"Statusul activității „{activity.Title}” a fost actualizat la „{status.GetDisplayName()}”.";
+
+            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return LocalRedirect(returnUrl);
+            }
+
+            return RedirectToAction("Details", "Trips", new { id = activity.TripId }, $"activity-{activity.Id}");
+        }
+
         private static bool IsTripMember(Trip trip, string userId)
         {
             return string.Equals(trip.OrganizerId, userId, StringComparison.Ordinal)

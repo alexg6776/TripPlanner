@@ -1,7 +1,14 @@
 @model DashboardViewModel
+@using TripPlanner.Data
 @{
     ViewData["Title"] = "Dashboard";
     var now = DateTime.Now;
+    var isAdmin = User.IsInRole(AppRoles.Admin);
+    var returnUrl = Url.Action("Index", "Dashboard", new
+    {
+        status = Model.SelectedStatus,
+        onlyAssigned = Model.OnlyAssignedToMe ? (bool?)true : null
+    });
 
     string FormatDeadlineLabel(DateTime endDate)
     {
@@ -282,6 +289,9 @@
                                 {
                                     var isOverdue = activity.Status != ActivityStatus.Completed && activity.EndDate < now;
                                     var isDueSoon = activity.Status != ActivityStatus.Completed && !isOverdue && activity.EndDate <= now.AddDays(3);
+                                    var canChangeStatus = isAdmin
+                                        || string.Equals(activity.Trip?.OrganizerId, Model.CurrentUserId, StringComparison.Ordinal)
+                                        || string.Equals(activity.AssignedUserId, Model.CurrentUserId, StringComparison.Ordinal);
 
                                     <div class="bg-white border rounded-2 p-3 shadow-sm @(isOverdue ? "border-danger" : isDueSoon ? "border-warning" : "")">
                                         <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
@@ -302,11 +312,26 @@
                                             }
                                         </div>
 
-                                        <div class="small text-muted">
+                                        <div class="small text-muted @(canChangeStatus ? "mb-2" : "")">
                                             <div><strong>Călătorie:</strong> @(activity.Trip?.Title ?? "-")</div>
                                             <div><strong>Termen:</strong> @activity.EndDate.ToString("dd.MM.yyyy HH:mm")</div>
                                             <div><strong>Responsabil:</strong> @(activity.AssignedUser?.Email ?? "Neatribuită")</div>
                                         </div>
+
+                                        @if (canChangeStatus)
+                                        {
+                                            <form asp-controller="Activities" asp-action="UpdateStatus" method="post" class="d-flex align-items-center gap-2 mt-2 pt-2 border-top">
+                                                <input type="hidden" name="activityId" value="@activity.Id" />
+                                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                                <select name="status" class="form-select form-select-sm" aria-label="Schimbă statusul pentru @activity.Title">
+                                                    @foreach (ActivityStatus statusOption in Enum.GetValues<ActivityStatus>())
+                                                    {
+                                                        <option value="@statusOption" selected="@(activity.Status == statusOption ? "selected" : null)">@statusOption.GetDisplayName()</option>
+                                                    }
+                                                </select>
+                                                <button type="submit" class="btn btn-sm btn-outline-success">OK</button>
+                                            </form>
+                                        }
                                     </div>
                                 }
                             </div>
