@@ -68,22 +68,22 @@
                                    asp-area="" asp-controller="Trips" asp-action="Create">Creează călătorie</a>
                             </li>
                             <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle text-danger fw-semibold" href="#" id="adminMenuDropdown"
+                                <a class="nav-link dropdown-toggle text-danger fw-semibold @(currentController == "Admin" ? "active" : "")" href="#" id="adminMenuDropdown"
                                    role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     Administrare
                                 </a>
                                 <ul class="dropdown-menu" aria-labelledby="adminMenuDropdown">
                                     <li>
-                                        <a class="dropdown-item" asp-area="" asp-controller="Trips" asp-action="Index">
-                                            Gestionare călătorii
+                                        <a class="dropdown-item @(currentController == "Admin" && currentAction == "Users" ? "active" : "")"
+                                           asp-area="" asp-controller="Admin" asp-action="Users">
+                                            Gestionare utilizatori
                                         </a>
                                     </li>
                                     <li><hr class="dropdown-divider" /></li>
                                     <li>
-                                        <span class="dropdown-item-text text-muted small">Gestionare utilizatori (în curând)</span>
-                                    </li>
-                                    <li>
-                                        <span class="dropdown-item-text text-muted small">Moderare comentarii (în curând)</span>
+                                        <a class="dropdown-item" asp-area="" asp-controller="Trips" asp-action="Index">
+                                            Toate călătoriile
+                                        </a>
                                     </li>
                                 </ul>
                             </li>

@@ -1,0 +1,163 @@
+@model AdminUsersViewModel
+@{
+    ViewData["Title"] = "Gestionare utilizatori";
+}
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="h2 fw-bold mb-1">Gestionare utilizatori</h1>
+        <p class="text-muted mb-0">Administrează conturile, rolurile de administrator și drepturile de acces în platformă.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Trips" asp-action="Index" class="btn btn-outline-secondary">
+            Toate călătoriile
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Total utilizatori</div>
+                <div class="h3 fw-bold text-primary mb-0">@Model.TotalUsersCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Administratori</div>
+                <div class="h3 fw-bold text-danger mb-0">@Model.AdminsCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Conturi dezactivate</div>
+                <div class="h3 fw-bold @(Model.LockedOutCount > 0 ? "text-warning-emphasis" : "text-success") mb-0">@Model.LockedOutCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-bottom py-3 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+        <h2 class="h5 fw-semibold mb-0">Listă utilizatori (@Model.Users.Count)</h2>
+        <form asp-controller="Admin" asp-action="Users" method="get" class="d-flex gap-2">
+            <input type="search"
+                   name="q"
+                   value="@Model.SearchQuery"
+                   class="form-control form-control-sm"
+                   placeholder="Caută după email..."
+                   aria-label="Caută utilizator după email" />
+            <button type="submit" class="btn btn-sm btn-primary">Caută</button>
+            @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+            {
+                <a asp-controller="Admin" asp-action="Users" class="btn btn-sm btn-outline-secondary">Resetează</a>
+            }
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        @if (!Model.Users.Any())
+        {
+            <div class="p-4 text-center text-muted">
+                Nu au fost găsiți utilizatori care să corespundă căutării.
+            </div>
+        }
+        else
+        {
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Utilizator</th>
+                        <th>Rol</th>
+                        <th>Status cont</th>
+                        <th class="text-nowrap">Activitate</th>
+                        <th class="text-end">Acțiuni</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var user in Model.Users)
+                    {
+                        var isCurrentAdmin = string.Equals(user.Id, Model.CurrentAdminId, StringComparison.Ordinal);
+
+                        <tr>
+                            <td>
+                                <div class="fw-semibold text-break">
+                                    @user.Email
+                                    @if (isCurrentAdmin)
+                                    {
+                                        <span class="badge bg-info-subtle text-info-emphasis ms-1">Tu</span>
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                @if (user.IsAdmin)
+                                {
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Admin</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Membru</span>
+                                }
+                            </td>
+                            <td>
+                                @if (user.IsLockedOut)
+                                {
+                                    <span class="badge bg-secondary">Dezactivat</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">Activ</span>
+                                }
+                            </td>
+                            <td class="small text-muted text-nowrap">
+                                @user.OrganizedTripsCount călătorii &middot;
+                                @user.ParticipationsCount participări &middot;
+                                @user.CommentsCount comentarii
+                            </td>
+                            <td class="text-end">
+                                @if (isCurrentAdmin)
+                                {
+                                    <span class="small text-muted fst-italic">Cont curent</span>
+                                }
+                                else
+                                {
+                                    <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                        <form asp-controller="Admin" asp-action="ToggleAdminRole" method="post" class="m-0">
+                                            <input type="hidden" name="userId" value="@user.Id" />
+                                            <button type="submit" class="btn btn-sm @(user.IsAdmin ? "btn-outline-secondary" : "btn-outline-primary")">
+                                                @(user.IsAdmin ? "Revocă Admin" : "Acordă Admin")
+                                            </button>
+                                        </form>
+
+                                        <form asp-controller="Admin" asp-action="ToggleAccountStatus" method="post" class="m-0">
+                                            <input type="hidden" name="userId" value="@user.Id" />
+                                            <button type="submit" class="btn btn-sm @(user.IsLockedOut ? "btn-outline-success" : "btn-outline-warning")">
+                                                @(user.IsLockedOut ? "Activează" : "Dezactivează")
+                                            </button>
+                                        </form>
+
+                                        <form asp-controller="Admin"
+                                              asp-action="DeleteUser"
+                                              method="post"
+                                              class="m-0"
+                                              onsubmit="return confirm('Sigur vrei să ștergi utilizatorul @user.Email? Vor fi șterse și călătoriile organizate, participările și comentariile acestuia.');">
+                                            <input type="hidden" name="userId" value="@user.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                Șterge
+                                            </button>
+                                        </form>
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>

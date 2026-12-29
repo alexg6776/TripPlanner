@@ -66,6 +66,13 @@ namespace TripPlanner.Areas.Identity.Pages.Account
                 return LocalRedirect(returnUrl);
             }
 
+            if (result.IsLockedOut)
+            {
+                logger.LogWarning("Încercare de autentificare pe un cont dezactivat.");
+                ModelState.AddModelError(string.Empty, "Contul tău este dezactivat. Contactează un administrator.");
+                return Page();
+            }
+
             ModelState.AddModelError(string.Empty, "Email sau parolă incorectă.");
             return Page();
         }
