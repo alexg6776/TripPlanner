@@ -1,0 +1,241 @@
+@model AdminResourcesViewModel
+@{
+    ViewData["Title"] = "Gestionare resurse";
+}
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="h2 fw-bold mb-1">Gestionare resurse</h1>
+        <p class="text-muted mb-0">Vizualizează și șterge orice călătorie, activitate sau comentariu din platformă.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Admin" asp-action="Users" class="btn btn-outline-primary">
+            Gestionare utilizatori
+        </a>
+        <a asp-controller="Trips" asp-action="Index" class="btn btn-outline-secondary">
+            Toate călătoriile
+        </a>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item">
+        <a class="nav-link @(Model.ActiveTab == "trips" ? "active fw-semibold" : "")"
+           asp-controller="Admin" asp-action="Resources" asp-route-tab="trips">
+            Călătorii <span class="badge bg-primary-subtle text-primary ms-1">@Model.Trips.Count</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(Model.ActiveTab == "activities" ? "active fw-semibold" : "")"
+           asp-controller="Admin" asp-action="Resources" asp-route-tab="activities">
+            Activități <span class="badge bg-primary-subtle text-primary ms-1">@Model.Activities.Count</span>
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(Model.ActiveTab == "comments" ? "active fw-semibold" : "")"
+           asp-controller="Admin" asp-action="Resources" asp-route-tab="comments">
+            Comentarii <span class="badge bg-primary-subtle text-primary ms-1">@Model.Comments.Count</span>
+        </a>
+    </li>
+</ul>
+
+@if (Model.ActiveTab == "trips")
+{
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            @if (!Model.Trips.Any())
+            {
+                <div class="p-4 text-center text-muted">Nu există călătorii în platformă.</div>
+            }
+            else
+            {
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Călătorie</th>
+                            <th>Organizator</th>
+                            <th>Perioadă</th>
+                            <th>Statistici</th>
+                            <th class="text-end">Acțiuni</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var trip in Model.Trips)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold text-break">
+                                        <a asp-controller="Trips" asp-action="Details" asp-route-id="@trip.Id" class="text-decoration-none">
+                                            @trip.Title
+                                        </a>
+                                    </div>
+                                    <div class="small text-muted text-break">@trip.Destination</div>
+                                </td>
+                                <td class="small text-break">@(trip.Organizer?.Email ?? "-")</td>
+                                <td class="small text-nowrap">@trip.StartDate.ToString("dd.MM.yyyy") – @trip.EndDate.ToString("dd.MM.yyyy")</td>
+                                <td class="small text-muted text-nowrap">
+                                    @trip.Participants.Count participanți &middot; @trip.Activities.Count activități
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <a asp-controller="Trips" asp-action="Details" asp-route-id="@trip.Id" class="btn btn-sm btn-outline-primary me-1">
+                                        Vezi
+                                    </a>
+                                    <form asp-controller="Admin"
+                                          asp-action="DeleteTrip"
+                                          asp-route-id="@trip.Id"
+                                          method="post"
+                                          class="d-inline m-0"
+                                          onsubmit="return confirm('Sigur vrei să ștergi definitiv călătoria „@trip.Title” și toate activitățile, media și comentariile ei?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Șterge</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+}
+else if (Model.ActiveTab == "activities")
+{
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            @if (!Model.Activities.Any())
+            {
+                <div class="p-4 text-center text-muted">Nu există activități în platformă.</div>
+            }
+            else
+            {
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Activitate</th>
+                            <th>Călătorie</th>
+                            <th>Status</th>
+                            <th>Responsabil</th>
+                            <th>Interval</th>
+                            <th class="text-end">Acțiuni</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var activity in Model.Activities)
+                        {
+                            var badgeClass = activity.Status switch
+                            {
+                                ActivityStatus.Completed => "bg-success",
+                                ActivityStatus.InProgress => "bg-warning text-dark",
+                                _ => "bg-secondary"
+                            };
+
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold text-break">
+                                        <a asp-controller="Activities" asp-action="Details" asp-route-id="@activity.Id" class="text-decoration-none">
+                                            @activity.Title
+                                        </a>
+                                    </div>
+                                    <div class="small text-muted">
+                                        @activity.MediaItems.Count media &middot; @activity.Comments.Count comentarii
+                                    </div>
+                                </td>
+                                <td class="small text-break">
+                                    @if (activity.Trip is not null)
+                                    {
+                                        <a asp-controller="Trips" asp-action="Details" asp-route-id="@activity.TripId" class="text-decoration-none">
+                                            @activity.Trip.Title
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span>-</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="badge @badgeClass">@activity.Status.GetDisplayName()</span>
+                                </td>
+                                <td class="small text-break">@(activity.AssignedUser?.Email ?? "Neatribuită")</td>
+                                <td class="small text-nowrap">@activity.StartDate.ToString("dd.MM.yyyy HH:mm") – @activity.EndDate.ToString("dd.MM.yyyy HH:mm")</td>
+                                <td class="text-end text-nowrap">
+                                    <a asp-controller="Activities" asp-action="Details" asp-route-id="@activity.Id" class="btn btn-sm btn-outline-primary me-1">
+                                        Vezi
+                                    </a>
+                                    <form asp-controller="Admin"
+                                          asp-action="DeleteActivity"
+                                          asp-route-id="@activity.Id"
+                                          method="post"
+                                          class="d-inline m-0"
+                                          onsubmit="return confirm('Sigur vrei să ștergi definitiv activitatea „@activity.Title”?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Șterge</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            @if (!Model.Comments.Any())
+            {
+                <div class="p-4 text-center text-muted">Nu există comentarii în platformă.</div>
+            }
+            else
+            {
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Autor</th>
+                            <th>Comentariu</th>
+                            <th>Activitate / Călătorie</th>
+                            <th>Data</th>
+                            <th class="text-end">Acțiuni</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var comment in Model.Comments)
+                        {
+                            <tr>
+                                <td class="small fw-semibold text-break">@(comment.User?.Email ?? "Utilizator")</td>
+                                <td class="small text-break" style="max-width: 380px; white-space: pre-line;">@comment.Content</td>
+                                <td class="small text-break">
+                                    @if (comment.Activity is not null)
+                                    {
+                                        <a asp-controller="Trips"
+                                           asp-action="Details"
+                                           asp-route-id="@comment.Activity.TripId"
+                                           asp-fragment="comment-@comment.Id"
+                                           class="text-decoration-none fw-medium">
+                                            @comment.Activity.Title
+                                        </a>
+                                        <div class="text-muted">@(comment.Activity.Trip?.Title ?? "-")</div>
+                                    }
+                                    else
+                                    {
+                                        <span>-</span>
+                                    }
+                                </td>
+                                <td class="small text-muted text-nowrap">@comment.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                                <td class="text-end text-nowrap">
+                                    <form asp-controller="Admin"
+                                          asp-action="DeleteComment"
+                                          asp-route-id="@comment.Id"
+                                          method="post"
+                                          class="d-inline m-0"
+                                          onsubmit="return confirm('Sigur vrei să ștergi acest comentariu?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Șterge</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+}

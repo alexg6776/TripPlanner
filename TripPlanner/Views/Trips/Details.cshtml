@@ -1,7 +1,9 @@
 @model TripDetailsViewModel
+@using TripPlanner.Data
 @{
     var trip = Model.Trip;
     ViewData["Title"] = trip.Title;
+    var isAdmin = User.IsInRole(AppRoles.Admin);
 }
 
 <div class="mt-4">
@@ -216,6 +218,7 @@
                                                 @foreach (var comment in comments)
                                                 {
                                                     var isCommentOwner = string.Equals(comment.UserId, Model.CurrentUserId, StringComparison.Ordinal);
+                                                    var canDeleteComment = isCommentOwner || isAdmin;
                                                     var hasEditError = editCommentErrorId == comment.Id;
 
                                                     <div id="comment-@comment.Id" class="bg-white border rounded-2 p-2 px-3">
@@ -224,17 +227,20 @@
                                                                 <span class="small fw-semibold text-break">@(comment.User?.Email ?? "Utilizator")</span>
                                                                 <span class="text-muted" style="font-size: 0.78rem;">@comment.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
                                                             </div>
-                                                            @if (isCommentOwner)
+                                                            @if (canDeleteComment)
                                                             {
                                                                 <div class="d-flex align-items-center gap-1 flex-shrink-0">
-                                                                    <button type="button"
-                                                                            class="btn btn-link btn-sm text-decoration-none p-0 px-1"
-                                                                            data-bs-toggle="collapse"
-                                                                            data-bs-target="#edit-comment-@comment.Id"
-                                                                            aria-expanded="@(hasEditError ? "true" : "false")"
-                                                                            aria-controls="edit-comment-@comment.Id">
-                                                                        Editează
-                                                                    </button>
+                                                                    @if (isCommentOwner)
+                                                                    {
+                                                                        <button type="button"
+                                                                                class="btn btn-link btn-sm text-decoration-none p-0 px-1"
+                                                                                data-bs-toggle="collapse"
+                                                                                data-bs-target="#edit-comment-@comment.Id"
+                                                                                aria-expanded="@(hasEditError ? "true" : "false")"
+                                                                                aria-controls="edit-comment-@comment.Id">
+                                                                            Editează
+                                                                        </button>
+                                                                    }
                                                                     <form asp-controller="Comments"
                                                                           asp-action="Delete"
                                                                           asp-route-id="@comment.Id"

@@ -120,7 +120,7 @@ namespace TripPlanner.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(int id, string? returnUrl = null)
         {
             var userId = userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId))
@@ -137,7 +137,10 @@ namespace TripPlanner.Controllers
                 return NotFound();
             }
 
-            if (!string.Equals(comment.UserId, userId, StringComparison.Ordinal))
+            var isOwner = string.Equals(comment.UserId, userId, StringComparison.Ordinal);
+            var isAdmin = User.IsInRole(AppRoles.Admin);
+
+            if (!isOwner && !isAdmin)
             {
                 return Forbid();
             }
@@ -149,6 +152,12 @@ namespace TripPlanner.Controllers
             await context.SaveChangesAsync();
 
             TempData["SuccessMessage"] = "Comentariul a fost șters.";
+
+            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return LocalRedirect(returnUrl);
+            }
+
             return RedirectToAction("Details", "Trips", new { id = tripId }, $"activity-{activityId}");
         }
     }

@@ -271,5 +271,130 @@ namespace TripPlanner.Controllers
             TempData["SuccessMessage"] = $"Utilizatorul {userEmail} și resursele asociate au fost șterse.";
             return RedirectToAction(nameof(Users));
         }
+
+        [HttpGet]
+        public async Task<IActionResult> Resources(string tab = "trips")
+        {
+            var normalizedTab = tab is "activities" or "comments" ? tab : "trips";
+
+            var trips = await context.Trips
+                .AsNoTracking()
+                .AsSplitQuery()
+                .Include(t => t.Organizer)
+                .Include(t => t.Participants)
+                .Include(t => t.Activities)
+                .OrderByDescending(t => t.StartDate)
+                .ThenBy(t => t.Id)
+                .ToListAsync();
+
+            var activities = await context.Activities
+                .AsNoTracking()
+                .AsSplitQuery()
+                .Include(a => a.Trip)
+                .Include(a => a.AssignedUser)
+                .Include(a => a.Comments)
+                .Include(a => a.MediaItems)
+                .OrderByDescending(a => a.StartDate)
+                .ThenBy(a => a.Id)
+                .ToListAsync();
+
+            var comments = await context.Comments
+                .AsNoTracking()
+                .Include(c => c.User)
+                .Include(c => c.Activity)
+                    .ThenInclude(a => a!.Trip)
+                .OrderByDescending(c => c.CreatedAt)
+                .ThenByDescending(c => c.Id)
+                .ToListAsync();
+
+            var viewModel = new AdminResourcesViewModel
+            {
+                ActiveTab = normalizedTab,
+                Trips = trips,
+                Activities = activities,
+                Comments = comments
+            };
+
+            return View(viewModel);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteTrip(int id)
+        {
+            var trip = await context.Trips
+                .Include(t => t.Activities)
+                    .ThenInclude(a => a.MediaItems)
+                .FirstOrDefaultAsync(t => t.Id == id);
+
+            if (trip is null)
+            {
+                return NotFound();
+            }
+
+            var mediaPaths = trip.Activities
+                .SelectMany(a => a.MediaItems)
+                .Select(m => m.UrlOrPath)
+                .ToList();
+
+            var title = trip.Title;
+            context.Trips.Remove(trip);
+            await context.SaveChangesAsync();
+
+            foreach (var path in mediaPaths)
+            {
+                fileStorageService.DeleteFile(path);
+            }
+
+            TempData["SuccessMessage"] = $"Călătoria „{title}” a fost ștearsă.";
+            return RedirectToAction(nameof(Resources), new { tab = "trips" });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteActivity(int id)
+        {
+            var activity = await context.Activities
+                .Include(a => a.MediaItems)
+                .FirstOrDefaultAsync(a => a.Id == id);
+
+            if (activity is null)
+            {
+                return NotFound();
+            }
+
+            var mediaPaths = activity.MediaItems
+                .Select(m => m.UrlOrPath)
+                .ToList();
+
+            var title = activity.Title;
+            context.Activities.Remove(activity);
+            await context.SaveChangesAsync();
+
+            foreach (var path in mediaPaths)
+            {
+                fileStorageService.DeleteFile(path);
+            }
+
+            TempData["SuccessMessage"] = $"Activitatea „{title}” a fost ștearsă.";
+            return RedirectToAction(nameof(Resources), new { tab = "activities" });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteComment(int id)
+        {
+            var comment = await context.Comments.FindAsync(id);
+            if (comment is null)
+            {
+                return NotFound();
+            }
+
+            context.Comments.Remove(comment);
+            await context.SaveChangesAsync();
+
+            TempData["SuccessMessage"] = "Comentariul a fost șters.";
+            return RedirectToAction(nameof(Resources), new { tab = "comments" });
+        }
     }
 }

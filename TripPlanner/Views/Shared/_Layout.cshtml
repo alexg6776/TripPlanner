@@ -79,6 +79,12 @@
                                             Gestionare utilizatori
                                         </a>
                                     </li>
+                                    <li>
+                                        <a class="dropdown-item @(currentController == "Admin" && currentAction == "Resources" ? "active" : "")"
+                                           asp-area="" asp-controller="Admin" asp-action="Resources">
+                                            Gestionare resurse
+                                        </a>
+                                    </li>
                                     <li><hr class="dropdown-divider" /></li>
                                     <li>
                                         <a class="dropdown-item" asp-area="" asp-controller="Trips" asp-action="Index">
