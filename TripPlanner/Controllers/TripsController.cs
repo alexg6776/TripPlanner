@@ -95,6 +95,7 @@ namespace TripPlanner.Controllers
                 .Include(t => t.Activities)
                     .ThenInclude(a => a.Comments)
                         .ThenInclude(c => c.User)
+                .Include(t => t.AiSummaries)
                 .FirstOrDefaultAsync(t => t.Id == id);
 
             if (trip is null)
@@ -112,13 +113,20 @@ namespace TripPlanner.Controllers
             var isParticipant = trip.Participants.Any(p => string.Equals(p.UserId, userId, StringComparison.Ordinal));
             var organizerAuthResult = await authorizationService.AuthorizeAsync(User, trip, AppPolicies.IsTripOrganizer);
 
+            var latestSummary = trip.AiSummaries
+                .OrderByDescending(s => s.GeneratedAt)
+                .ThenByDescending(s => s.Id)
+                .FirstOrDefault();
+
             var viewModel = new TripDetailsViewModel
             {
                 Trip = trip,
                 CanManageTrip = organizerAuthResult.Succeeded,
                 IsOrganizer = isOrganizer,
                 CanComment = isOrganizer || isParticipant,
-                CurrentUserId = userId
+                CurrentUserId = userId,
+                LatestAiSummary = latestSummary,
+                AiSummariesCount = trip.AiSummaries.Count
             };
 
             return View(viewModel);
@@ -484,10 +492,17 @@ namespace TripPlanner.Controllers
                 ? "Nu există actualizări recente pentru această călătorie."
                 : aiResult.Content.Trim();
 
-            TempData["AiSummaryPreview"] = summaryContent;
+            context.AiTripSummaries.Add(new AiTripSummary
+            {
+                TripId = trip.Id,
+                Content = summaryContent,
+                GeneratedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+
             TempData["SuccessMessage"] = aiResult.IsNoActivity
                 ? "Nu există actualizări recente pentru această călătorie."
-                : "Rezumatul AI al călătoriei a fost generat.";
+                : "Rezumatul AI al călătoriei a fost actualizat și salvat.";
 
             return RedirectToAction(nameof(Details), "Trips", new { id = trip.Id }, "ai-summary");
         }

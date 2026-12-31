@@ -5,7 +5,6 @@
     ViewData["Title"] = trip.Title;
     var isAdmin = User.IsInRole(AppRoles.Admin);
     var aiSummaryError = TempData["AiSummaryErrorMessage"] as string;
-    var aiSummaryPreview = TempData["AiSummaryPreview"] as string;
 }
 
 <div class="mt-4">
@@ -62,7 +61,13 @@
 
     <div id="ai-summary" class="card border-0 shadow-sm mb-4">
         <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
-            <h5 class="mb-0">Asistent AI &mdash; Rezumatul itinerarului</h5>
+            <div class="d-flex align-items-center gap-2">
+                <h5 class="mb-0">Asistent AI &mdash; Rezumatul itinerarului</h5>
+                @if (Model.AiSummariesCount > 0)
+                {
+                    <span class="badge bg-primary-subtle text-primary">Salvat</span>
+                }
+            </div>
             @if (Model.IsOrganizer)
             {
                 <form asp-controller="Trips"
@@ -85,9 +90,16 @@
                 </div>
             }
 
-            @if (!string.IsNullOrEmpty(aiSummaryPreview))
+            @if (Model.LatestAiSummary is not null)
             {
-                <div class="p-3 rounded-3 bg-light border mb-0" style="white-space: pre-line;">@aiSummaryPreview</div>
+                <div class="p-3 rounded-3 bg-light border mb-2" style="white-space: pre-line;">@Model.LatestAiSummary.Content</div>
+                <div class="small text-muted">
+                    Ultima actualizare: <strong>@Model.LatestAiSummary.GeneratedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</strong>
+                    @if (Model.AiSummariesCount > 1)
+                    {
+                        <span>&middot; @Model.AiSummariesCount versiuni salvate</span>
+                    }
+                </div>
             }
             else if (!trip.Activities.Any())
             {
@@ -99,7 +111,7 @@
                     Nu a fost generat încă un rezumat AI pentru această călătorie.
                     @if (Model.IsOrganizer)
                     {
-                        <span>Apasă „Actualizează rezumatul călătoriei” pentru a genera rezumatul itinerarului.</span>
+                        <span>Apasă „Actualizează rezumatul călătoriei” pentru a genera și salva rezumatul itinerarului.</span>
                     }
                 </p>
             }

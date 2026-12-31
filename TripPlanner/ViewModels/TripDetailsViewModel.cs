@@ -13,5 +13,9 @@ namespace TripPlanner.ViewModels
         public bool CanComment { get; set; }
 
         public string CurrentUserId { get; set; } = string.Empty;
+
+        public AiTripSummary? LatestAiSummary { get; set; }
+
+        public int AiSummariesCount { get; set; }
     }
 }
