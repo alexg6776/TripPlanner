@@ -15,7 +15,8 @@ namespace TripPlanner.Controllers
         ApplicationDbContext context,
         UserManager<IdentityUser> userManager,
         IAuthorizationService authorizationService,
-        IFileStorageService fileStorageService) : Controller
+        IFileStorageService fileStorageService,
+        IAiTripSummaryService aiTripSummaryService) : Controller
     {
         [HttpGet]
         public async Task<IActionResult> Index(int page = 1)
@@ -442,6 +443,53 @@ namespace TripPlanner.Controllers
 
             TempData["SuccessMessage"] = $"Participantul {displayName} a fost eliminat din călătorie.";
             return RedirectToAction(nameof(Details), new { id = trip.Id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RefreshAiSummary(int id)
+        {
+            var userId = userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId))
+            {
+                return Challenge();
+            }
+
+            var trip = await context.Trips
+                .AsNoTracking()
+                .AsSplitQuery()
+                .Include(t => t.Participants)
+                .Include(t => t.Activities)
+                    .ThenInclude(a => a.AssignedUser)
+                .FirstOrDefaultAsync(t => t.Id == id);
+
+            if (trip is null)
+            {
+                return NotFound();
+            }
+
+            if (!string.Equals(trip.OrganizerId, userId, StringComparison.Ordinal))
+            {
+                return Forbid();
+            }
+
+            var aiResult = await aiTripSummaryService.GenerateSummaryAsync(trip, HttpContext.RequestAborted);
+            if (!aiResult.Succeeded)
+            {
+                TempData["AiSummaryErrorMessage"] = aiResult.ErrorMessage ?? "Nu s-a putut genera rezumatul AI.";
+                return RedirectToAction(nameof(Details), "Trips", new { id = trip.Id }, "ai-summary");
+            }
+
+            var summaryContent = string.IsNullOrWhiteSpace(aiResult.Content)
+                ? "Nu există actualizări recente pentru această călătorie."
+                : aiResult.Content.Trim();
+
+            TempData["AiSummaryPreview"] = summaryContent;
+            TempData["SuccessMessage"] = aiResult.IsNoActivity
+                ? "Nu există actualizări recente pentru această călătorie."
+                : "Rezumatul AI al călătoriei a fost generat.";
+
+            return RedirectToAction(nameof(Details), "Trips", new { id = trip.Id }, "ai-summary");
         }
 
         private async Task<(Trip? Trip, IActionResult? ErrorResult)> GetAuthorizedTripAsync(
