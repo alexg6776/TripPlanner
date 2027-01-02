@@ -49,7 +49,7 @@ builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddSingleton<ITripSummaryPromptBuilder, TripSummaryPromptBuilder>();
 builder.Services.AddHttpClient<IAiTripSummaryService, AiTripSummaryService>();
 
-const long maxUploadRequestBytes = 104_857_600; // 100 MB plafon HTTP pentru a permite validarea cu mesaj clar în controller
+const long maxUploadRequestBytes = 104_857_600;
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.Limits.MaxRequestBodySize = maxUploadRequestBytes;
